@@ -42,21 +42,45 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            for (action in persistence) {
-                try {
-                    when (action) {
-                        is PersistenceAction.Save -> withContext(Dispatchers.IO) { store.save(action.document) }
-                        is PersistenceAction.Delete -> {
-                            withContext(Dispatchers.IO) { store.delete(action.id) }
-                            action.completion.complete(Unit)
+            var deferred: PersistenceAction? = null
+            while (true) {
+                val action = deferred ?: persistence.receive()
+                deferred = null
+                when (action) {
+                    is PersistenceAction.Save -> {
+                        // A slider can emit many complete documents per second. Persist only
+                        // the newest queued snapshot for each project before the next delete.
+                        val latest = linkedMapOf(action.document.id to action.document)
+                        while (true) {
+                            val queued = persistence.tryReceive().getOrNull() ?: break
+                            if (queued is PersistenceAction.Save) {
+                                latest[queued.document.id] = queued.document
+                            } else {
+                                deferred = queued
+                                break
+                            }
+                        }
+                        latest.values.forEach { document ->
+                            try {
+                                withContext(Dispatchers.IO) { store.save(document) }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                notice.value = "Autosave failed. Your current design remains available."
+                            }
                         }
                     }
-                } catch (e: CancellationException) {
-                    if (action is PersistenceAction.Delete) action.completion.completeExceptionally(e)
-                    throw e
-                } catch (e: Exception) {
-                    if (action is PersistenceAction.Delete) action.completion.completeExceptionally(e)
-                    else notice.value = "Autosave failed. Your current design remains available."
+                    is PersistenceAction.Delete -> {
+                        try {
+                            withContext(Dispatchers.IO) { store.delete(action.id) }
+                            action.completion.complete(Unit)
+                        } catch (e: CancellationException) {
+                            action.completion.completeExceptionally(e)
+                            throw e
+                        } catch (e: Exception) {
+                            action.completion.completeExceptionally(e)
+                        }
+                    }
                 }
             }
         }
@@ -84,6 +108,18 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (_: Exception) {
             notice.value = "Could not delete this design."
+        }
+    }
+
+    fun duplicateSaved(item: SavedPoster) = viewModelScope.launch {
+        try {
+            val duplicate = withContext(Dispatchers.IO) { store.read(item).duplicateProject() }
+            persistence.send(PersistenceAction.Save(duplicate))
+            notice.value = "Design duplicated."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            notice.value = "Could not duplicate this design."
         }
     }
 

@@ -69,3 +69,8 @@ The native text editor now adds independently adjustable text-box width and heig
 The My Designs screen now supports confirmed deletion and removes only imported assets no longer referenced by another saved design. Saves and deletes are serialized through one persistence queue so a pending autosave cannot recreate a deleted project. Unicode input truncation uses code points, so the 800-character limit will not split UTF-16 surrogate pairs.
 
 All application logic and the new typography implementation are Kotlin in `native-android/app/src/main/java`. Gradle Kotlin DSL, Android XML resources/manifests, and CI YAML are build/platform configuration rather than mixed application languages. The legacy Capacitor Java/JavaScript tree remains isolated as the old app/reference and is not a dependency of the native Kotlin module.
+
+
+## Native level-up candidate — December 3, 2026
+
+The next internal-testing source candidate is **versionName 10.9 / versionCode 19** (subject to confirming that code 19 has not already been used in any Play track). This update adds eight native templates, editable project duplication, rotation-aware canvas alignment, safer pan limits, text auto-fit improvements and an explicit 20-megapixel export guard. Wait for the latest signed workflow and API 35 offline-device checks before uploading; keep this as internal testing only until the production-signed upgrade and remaining parity checks are completed.

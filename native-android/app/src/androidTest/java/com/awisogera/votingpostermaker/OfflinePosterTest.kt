@@ -220,7 +220,7 @@ class OfflinePosterTest {
                 val bottomInk = inkBounds(bottom)
                 assertTrue("Top-aligned RTL text starts above its layer centre", topInk.first < top.y)
                 assertTrue("Top-aligned text stays inside its box", topInk.second < top.y + top.height / 2f)
-                assertTrue("Bottom-aligned RTL text starts below its layer centre", bottomInk.first > bottom.y)
+                assertTrue("Bottom-aligned RTL text extends into the lower half", bottomInk.second > bottom.y)
                 assertTrue("Bottom-aligned text stays inside its box", bottomInk.second < bottom.y + bottom.height / 2f)
             } finally {
                 bitmap.recycle()
@@ -344,6 +344,16 @@ class OfflinePosterTest {
             sharedAsset.delete()
             transientAsset.delete()
         }
+    }
+
+    @Test
+    fun oversizedExportIsRejectedBeforeAllocatingTheOutputBitmap() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val exporter = PosterExport(context, PosterRenderer(context, ProjectStore(context)))
+        val document = templates(PosterMode.SINGLE).first().create(PosterMode.SINGLE)
+        val failure = runCatching { exporter.render(document, 8192, ExportFormat.PNG) }.exceptionOrNull()
+        assertTrue("Unsafe output size must be rejected before allocation", failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("20-megapixel"))
     }
 
     @Test

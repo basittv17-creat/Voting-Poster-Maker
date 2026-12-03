@@ -3,6 +3,7 @@ package com.awisogera.votingpostermaker
 import kotlinx.serialization.Serializable
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -161,6 +162,37 @@ data class PosterDocument(
 
     fun updateLayer(id: String, change: (PosterLayer) -> PosterLayer) =
         copy(layers = layers.map { if (it.id == id) change(it) else it })
+
+    /** Duplicate a saved design while keeping its private media assets shared and safe. */
+    fun duplicateProject(): PosterDocument {
+        val remappedIds = layers.associate { it.id to UUID.randomUUID().toString() }
+        return copy(
+            id = UUID.randomUUID().toString(),
+            title = (title + " copy").take(100),
+            layers = layers.map { layer -> layer.copy(id = remappedIds.getValue(layer.id)) },
+            selectedId = selectedId?.let { remappedIds[it] },
+        )
+    }
+
+    /** Align the rotated, scaled layer bounds to the native 1200 × 900 canvas. */
+    fun alignToCanvas(horizontal: String? = null, vertical: String? = null): PosterLayer {
+        val angle = Math.toRadians(rotation.toDouble())
+        val halfWidth = ((abs(width * cos(angle)) + abs(height * sin(angle))) * scale / 2f).toFloat()
+        val halfHeight = ((abs(width * sin(angle)) + abs(height * cos(angle))) * scale / 2f).toFloat()
+        val alignedX = when (horizontal) {
+            "left" -> halfWidth.coerceIn(0f, 600f)
+            "center" -> 600f
+            "right" -> (1200f - halfWidth).coerceIn(0f, 1200f)
+            else -> x
+        }
+        val alignedY = when (vertical) {
+            "top" -> halfHeight.coerceIn(0f, 450f)
+            "center" -> 450f
+            "bottom" -> (900f - halfHeight).coerceIn(0f, 900f)
+            else -> y
+        }
+        return copy(x = alignedX, y = alignedY)
+    }
 
     /** Change the exact legacy frame without deleting either portrait or its edits.
      *  Keeps layer IDs, masks, text, stickers and other user-created objects intact. */
@@ -345,9 +377,17 @@ fun templates(mode: PosterMode): List<PosterTemplate> = if (mode == PosterMode.V
     // Original offline color themes; the legacy frame and palettes remain available.
     PosterTemplate("Teal Community Vote", Backdrop(0xff064e4e, 0xff0f766e), title = "YOUR VOICE MATTERS"),
     PosterTemplate("Copper vs Navy", Backdrop(0xff9c5b27, 0xff152747), title = "THE CHOICE IS YOURS"),
+    PosterTemplate("Royal Gold Faceoff", Backdrop(0xff121827, 0xff8a5a18), defaultCompetitionLayout = true),
+    PosterTemplate("Crimson Showdown", Backdrop(0xff450a0a, 0xffb91c1c), defaultCompetitionLayout = true),
+    PosterTemplate("Oceanic Rivalry", Backdrop(0xff082f49, 0xff0f766e), defaultCompetitionLayout = true),
+    PosterTemplate("Purple Neon Vote", Backdrop(0xff1e1b4b, 0xff6b21a8), defaultCompetitionLayout = true),
 ) else listOf(
     PosterTemplate("Midnight Portrait", Backdrop(0xff101d42, 0xff29104d)),
     PosterTemplate("Gold Campaign", Backdrop(0xff17101c, 0xff74541c), title = "YOUR CANDIDATE"),
     PosterTemplate("Electric Announcement", Backdrop(0xff13083a, 0xff1455a7), title = "COMING SOON"),
     PosterTemplate("Emerald Event", Backdrop(0xff063e37, 0xff24734b), title = "JOIN US"),
+    PosterTemplate("Royal Gold Campaign", Backdrop(0xff17101c, 0xff74541c), title = "YOUR VOTE, YOUR FUTURE"),
+    PosterTemplate("Crimson Spotlight", Backdrop(0xff3b0714, 0xffbe123c), title = "LEAD WITH PURPOSE"),
+    PosterTemplate("Ocean Blue Announcement", Backdrop(0xff082f49, 0xff0369a1), title = "MAKE IT COUNT"),
+    PosterTemplate("Violet Community Event", Backdrop(0xff1e1b4b, 0xff6d28d9), title = "TOGETHER WE RISE"),
 )

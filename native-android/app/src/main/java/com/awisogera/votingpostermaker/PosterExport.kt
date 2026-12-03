@@ -23,6 +23,8 @@ enum class ExportFormat(val extension: String, val mime: String, val format: Bit
 }
 
 class PosterExport(private val context: Context, private val renderer: PosterRenderer) {
+    private companion object { const val MAX_EXPORT_PIXELS = 20_000_000L }
+
     suspend fun render(document: PosterDocument, edge: Int, format: ExportFormat): File = withContext(Dispatchers.IO) {
         require(document.width > 0 && document.height > 0) { "The canvas size is invalid." }
         require(edge in 1..8192) { "Choose an export size between 1 and 8192 pixels." }
@@ -34,6 +36,10 @@ class PosterExport(private val context: Context, private val renderer: PosterRen
             val ratio = edge.toFloat() / maxOf(document.width, document.height)
             val width = (document.width * ratio).roundToInt().coerceAtLeast(1)
             val height = (document.height * ratio).roundToInt().coerceAtLeast(1)
+            val pixels = width.toLong() * height.toLong()
+            require(pixels <= MAX_EXPORT_PIXELS) {
+                "This export is larger than the safe 20-megapixel limit. Choose 3840px or a smaller size."
+            }
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             try {
                 val keys = renderer.keys(document)

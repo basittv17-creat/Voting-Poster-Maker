@@ -77,7 +77,7 @@ fun PosterCanvas(
         document.id, document.width, document.height, moveCanvas
     ) {
         awaitEachGesture {
-            val down = awaitFirstDown()
+            val down = awaitFirstDown(requireUnconsumed = false)
             val ratio = min(size.width / document.width, size.height / document.height)
             if (ratio <= 0f) return@awaitEachGesture
 
@@ -123,9 +123,13 @@ fun PosterCanvas(
                     if (moved && moveCanvas) {
                         gestureZoom = (gestureZoom * gestureZoomDelta).coerceIn(1f, 4f)
                         val nextPan = gesturePan + gesturePanDelta
+                        // Only the zoomed-in overflow may travel beyond the centered viewport.
+                        // At 1x zoom the canvas stays centered; at 2x, half its extra size is movable.
+                        val maxPanX = (baseViewportWidth * (gestureZoom - 1f) / 2f).coerceAtLeast(0f)
+                        val maxPanY = (baseViewportHeight * (gestureZoom - 1f) / 2f).coerceAtLeast(0f)
                         gesturePan = Offset(
-                            nextPan.x.coerceIn(-baseViewportWidth * gestureZoom / 2f, baseViewportWidth * gestureZoom / 2f),
-                            nextPan.y.coerceIn(-baseViewportHeight * gestureZoom / 2f, baseViewportHeight * gestureZoom / 2f),
+                            nextPan.x.coerceIn(-maxPanX, maxPanX),
+                            nextPan.y.coerceIn(-maxPanY, maxPanY),
                         )
                         updateViewport(gestureZoom, gesturePan)
                     } else if (moved && layer != null) {
@@ -144,7 +148,11 @@ fun PosterCanvas(
             } finally {
                 vm.endGesture()
             }
-            if (!moved && !moveCanvas) notify(layer, true)
+            if (!moved && !moveCanvas) {
+                // Commit the final tap selection as well as the pointer-down preview.
+                vm.select(layer?.id)
+                notify(layer, true)
+            }
         }
     }
 

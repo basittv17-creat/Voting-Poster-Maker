@@ -62,3 +62,10 @@ The native Gradle build no longer depends on the 4.3 MB HTML source to extract v
 ## Latest native typography candidate — December 3, 2026
 
 The current branch candidate is **10.8 / versionCode 18**. Text editing now adds independently adjustable text-box width/height, strikethrough, Unicode-safe character limits, and a typography reset that preserves text and geometry. Existing RTL/LTR, vertical alignment, case transforms, Android font families, imported fonts, auto-fit, custom colors, gradient fills, rounded text plates and shadow offsets remain covered. My Designs now supports confirmed deletion with shared-asset protection and serialized save/delete operations. Only the Kotlin native module is used for the native app build; legacy Capacitor Java/JavaScript files remain separate as migration reference.
+
+
+## Native level-up candidate — December 3, 2026
+
+The next native candidate is **10.9 / versionCode 19**. The gallery now offers 10 Voting and 8 Single Poster templates. Saved projects can be duplicated as independent editable documents with remapped layer IDs and safely shared imported media. The layer inspector includes rotation-aware smart alignment to canvas edges and center. Canvas pan is constrained to the actual zoom overflow; photo selection has an explicit contextual label; autosave coalesces queued snapshots before delete barriers. Renderer font caching is bounded, image sample-size calculation is overflow-safe, text auto-fit searches for a fitting size, and exports over 20 megapixels are rejected before bitmap allocation.
+
+The latest CI checkpoint on version 10.8 compiled, passed unit tests and lint, and produced a signed candidate; its API 35 offline-device suite exposed a photo-selection interaction regression and an overly strict RTL glyph-bound assertion. These are being corrected and the device suite must pass again before this 10.9 candidate is treated as verified. The existing Capacitor main release remains untouched.

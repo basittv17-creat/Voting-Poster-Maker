@@ -8,6 +8,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import android.util.LruCache
 import androidx.exifinterface.media.ExifInterface
 import kotlin.math.max
 import kotlin.math.min
@@ -16,7 +17,9 @@ import java.util.concurrent.ConcurrentHashMap
 private val legacyFrameAssets = setOf("green_gold", "tagda_muqabla")
 
 class PosterRenderer(private val context: Context, private val store: ProjectStore) {
-    private val importedTypefaces = ConcurrentHashMap<String, Typeface>()
+    // Imported fonts are small, but a user can import many over a long editing session.
+    // Keep only the most recently used faces instead of retaining them indefinitely.
+    private val importedTypefaces = LruCache<String, Typeface>(24)()
 
     fun load(key: String, maxEdge: Int): Bitmap? {
         val bundled = key.startsWith("frame:")
@@ -30,7 +33,9 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         val safeMaxEdge = maxEdge.coerceAtLeast(1)
         var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / sample > safeMaxEdge) sample *= 2
+        while (max(bounds.outWidth, bounds.outHeight).toLong() / sample > safeMaxEdge.toLong() &&
+            sample < (1 shl 30)
+        ) sample *= 2
         val bitmap = decode(BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         if (bundled) return bitmap
         val orientation = runCatching { ExifInterface(store.asset(key)).getAttributeInt(
@@ -187,8 +192,8 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
             else -> Typeface.NORMAL
         }
         val font = layer.fontAsset?.let { key ->
-            importedTypefaces[key] ?: runCatching { Typeface.createFromFile(store.asset(key)) }
-                .getOrNull()?.let { importedTypefaces.putIfAbsent(key, it) ?: it }
+            importedTypefaces.get(key) ?: runCatching { Typeface.createFromFile(store.asset(key)) }
+                .getOrNull()?.also { importedTypefaces.put(key, it) }
         } ?: Typeface.create(layer.font, Typeface.NORMAL)
         val displayText = layer.displayText()
         val padding = layer.textPadding.coerceIn(0f, min(box.width(), box.height()) / 2f)
@@ -231,13 +236,15 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
         val baseSize = layer.fontSize.coerceIn(8f, 320f)
         var layout = buildLayout(baseSize)
         if (layer.autoFitText && displayText.isNotBlank() && layout.height > contentHeight) {
-            var low = 8f
+            // Search down to a genuinely fitting size. Starting at 8sp could leave long
+            // Urdu/Arabic text overflowing short boxes on devices with taller fallback fonts.
+            var low = 1f
             var high = baseSize
-            repeat(12) {
+            repeat(18) {
                 val middle = (low + high) / 2f
-                if (buildLayout(middle).height <= contentHeight) high = middle else low = middle
+                if (buildLayout(middle).height <= contentHeight) low = middle else high = middle
             }
-            layout = buildLayout(high)
+            layout = buildLayout(low)
         }
 
         val top = when (layer.verticalTextAlign) {

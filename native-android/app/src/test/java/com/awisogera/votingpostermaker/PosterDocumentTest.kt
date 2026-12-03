@@ -340,4 +340,46 @@ class PosterDocumentTest {
         assertNull(modern.copy(selectedId = modernFrame.id).removeDecorativeFrame().selectedId)
         assertNull(modern.copy(selectedId = modernFrame.id).applyDecorativeFrame("neon_cyan").selectedId)
     }
+
+    @Test fun duplicatedProjectsRemapEveryLayerIdAndKeepSharedAssets() {
+        val source = templates(PosterMode.VOTING).first().create(PosterMode.VOTING)
+        val selectedSource = source.copy(selectedId = source.layers.first().id)
+        val duplicate = selectedSource.duplicateProject()
+        assertNotEquals(selectedSource.id, duplicate.id)
+        assertEquals(selectedSource.title + " copy", duplicate.title)
+        assertEquals(selectedSource.layers.size, duplicate.layers.size)
+        assertEquals(0, selectedSource.layers.map { it.id }.toSet().intersect(duplicate.layers.map { it.id }.toSet()).size)
+        assertEquals(selectedSource.layers.map { it.asset }, duplicate.layers.map { it.asset })
+        assertEquals(selectedSource.layers.map { it.slot }, duplicate.layers.map { it.slot })
+        assertEquals(duplicate.layers.first().id, duplicate.selectedId)
+    }
+
+    @Test fun smartAlignmentAccountsForRotationAndScale() {
+        val layer = PosterLayer(
+            kind = LayerKind.TEXT,
+            name = "Rotated label",
+            width = 300f,
+            height = 100f,
+            scale = 1.5f,
+            rotation = 90f,
+            x = 400f,
+            y = 300f,
+        )
+        val aligned = layer.alignToCanvas(horizontal = "left", vertical = "bottom")
+        assertEquals(75f, aligned.x, .01f)
+        assertEquals(675f, aligned.y, .01f)
+        assertEquals(600f, layer.alignToCanvas(horizontal = "center").x, .01f)
+        assertEquals(450f, layer.alignToCanvas(vertical = "center").y, .01f)
+    }
+
+    @Test fun expandedNativeTemplateGalleryHasUniqueVotingAndSingleDesigns() {
+        val voting = templates(PosterMode.VOTING)
+        val single = templates(PosterMode.SINGLE)
+        assertEquals(10, voting.size)
+        assertEquals(8, single.size)
+        assertEquals(voting.size, voting.map { it.name }.distinct().size)
+        assertEquals(single.size, single.map { it.name }.distinct().size)
+        assertTrue(voting.first { it.name == "Royal Gold Faceoff" }.defaultCompetitionLayout)
+        assertEquals("MAKE IT COUNT", single.first { it.name == "Ocean Blue Announcement" }.title)
+    }
 }

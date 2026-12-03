@@ -157,6 +157,7 @@ private fun PosterApp(vm: EditorViewModel) {
                                     screen = "editor"
                                 }
                             }) { Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            TextButton(onClick = { vm.duplicateSaved(item) }) { Text("Copy") }
                             TextButton(onClick = { pendingDelete = item }) { Text("Delete") }
                         }
                     }
@@ -562,6 +563,14 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         .semantics { contentDescription = "Photo toolbar Back" },
                     contentPadding = PaddingValues(horizontal = 2.dp),
                 ) { Text("Back", maxLines = 1) }
+                Text(
+                    photo.name,
+                    modifier = Modifier.widthIn(max = 76.dp).padding(horizontal = 4.dp)
+                        .semantics { contentDescription = photo.name },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall,
+                )
                 IconButton(
                     onClick = { dismissPanel(); vm.undo() },
                     modifier = Modifier.size(48.dp).semantics { contentDescription = "Photo toolbar Undo" },

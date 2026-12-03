@@ -222,6 +222,18 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
         layer.stroke, 0f..22f) { value -> update { it.copy(stroke = value) } }
     Adjustment(if (layer.kind == LayerKind.TEXT || layer.kind == LayerKind.VS) "Text shadow blur" else "Shadow",
         layer.shadow, 0f..22f) { value -> update { it.copy(shadow = value) } }
+    Text("Smart canvas alignment")
+    ToolRow {
+        Tool("Left") { update { it.alignToCanvas(horizontal = "left") } }
+        Tool("Center H") { update { it.alignToCanvas(horizontal = "center") } }
+        Tool("Right") { update { it.alignToCanvas(horizontal = "right") } }
+        Tool("Top") { update { it.alignToCanvas(vertical = "top") } }
+        Tool("Center V") { update { it.alignToCanvas(vertical = "center") } }
+        Tool("Bottom") { update { it.alignToCanvas(vertical = "bottom") } }
+    }
+    ToolRow {
+        Tool("Center on canvas") { update { it.alignToCanvas(horizontal = "center", vertical = "center") } }
+    }
     ToolRow {
         Tool("Reset transform") {
             if (layer.kind == LayerKind.PHOTO) {

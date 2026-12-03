@@ -39,3 +39,8 @@ The native app now bundles exact copies of the two used voting frame PNGs and th
 The latest native source candidate is **10.8 / versionCode 18**. Typography controls now include independent text-box width/height, strikethrough, Unicode-safe text entry, and a reset-style action that preserves content and placement, alongside RTL/LTR direction, vertical alignment, case transforms, Android-native fonts, imported fonts, auto-fit, text padding/roundness, gradient accents, custom ARGB colors and shadow offsets. My Designs includes confirmed deletion with shared-asset cleanup; the persistence queue serializes saves and deletes to prevent stale autosaves from recreating removed designs.
 
 Application source remains Kotlin/Jetpack Compose in `native-android`. Platform XML, Gradle Kotlin DSL, and GitHub workflow YAML remain configuration files; the old Capacitor Java/JavaScript tree is isolated and is not compiled into the native module.
+
+
+## Native level-up candidate — December 3, 2026
+
+The next candidate source is **versionName 10.9 / versionCode 19**. It adds 10 Voting and 8 Single Poster templates, duplicate editable projects, rotation-aware canvas alignment, bounded zoom/pan, more robust Urdu/Arabic text auto-fit, bounded imported-font caching, and a 20-megapixel export safety limit. A signed candidate build is not a production release; complete the API 35 device suite and the existing production-signer, install-over and feature-parity gates before any cutover.

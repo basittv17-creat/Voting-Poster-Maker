@@ -13,3 +13,8 @@
 | PNG gallery export and file sharing | Native PosterExport | Native PNG/JPEG renderer and share routing implemented | MediaStore save and readable share attachments verified on API 35. Share-sheet recipient and API 24–28 picker remain open. |
 | WhatsApp and Facebook fallback | Android share sheet | Installed apps can receive the image attachment | Device verification pending |
 | Dormant A/B badge functions and third PNG | Archived sources and extracted PNG | Preserved for baseline investigation | Released behavior unverified |
+
+
+## Native level-up update — December 3, 2026
+
+The native template gallery now contains 10 Voting and 8 Single Poster designs. My Designs supports making a separate editable copy with remapped layer IDs while safely sharing app-private media assets. The layer inspector adds rotation-aware left/center/right and top/center/bottom canvas alignment. Canvas pan is clamped to the zoomed overflow, and photo selection remains visible in the compact contextual dock. Export rejects unsafe bitmap sizes before allocation; imported typefaces and preview decoding are bounded.
