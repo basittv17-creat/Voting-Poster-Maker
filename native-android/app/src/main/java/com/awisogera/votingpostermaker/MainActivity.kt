@@ -75,9 +75,10 @@ private fun PosterApp(vm: EditorViewModel) {
     var startupHandled by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SavedPoster?>(null) }
     LaunchedEffect(resume, hasLaunched, savedProjects, screen) {
-        if (!startupHandled && resume != null && hasLaunched != null && savedProjects != null) {
+        val savedProjectsSnapshot = savedProjects
+        if (!startupHandled && resume != null && hasLaunched != null && savedProjectsSnapshot != null) {
             startupHandled = true
-            if (hasLaunched == false && savedProjects.isEmpty() && screen == "home") {
+            if (hasLaunched == false && savedProjectsSnapshot.isEmpty() && screen == "home") {
                 // First install: open the editable A/B vs VS starter layout immediately.
                 mode = PosterMode.VOTING
                 vm.open(templates(PosterMode.VOTING).first().create(PosterMode.VOTING))
