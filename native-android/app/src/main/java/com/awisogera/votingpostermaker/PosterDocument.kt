@@ -44,6 +44,7 @@ data class PosterLayer(
     val underline: Boolean = false,
     val textAlign: String = "center",
     val lineSpacing: Float = 1f,
+    val letterSpacing: Float = 0f,
     val stroke: Float = 0f,
     val strokeColor: Long = 0xff080d1b,
     val shadow: Float = 0f,
@@ -109,9 +110,11 @@ data class PosterDocument(
         if (previous == style) return this
         val oldFramed = previous != null
         val newFramed = style != null
-        val kept = layers.filterNot {
-            (it.kind == LayerKind.FRAME && it.style in setOf("green_gold", "tagda_muqabla")) ||
-                (it.kind == LayerKind.SHAPE && it.name == "Legacy divider")
+        val kept = layers.filterNot { layer ->
+            (layer.kind == LayerKind.FRAME &&
+                (layer.style in setOf("green_gold", "tagda_muqabla") ||
+                    decorativeFramePresets.any { preset -> preset.style == layer.style })) ||
+                (layer.kind == LayerKind.SHAPE && layer.name == "Legacy divider")
         }
         val slots = kept.filter { it.kind == LayerKind.PHOTO && it.slot in listOf("A", "B") }.map { photo ->
             val oldX = if (photo.slot == "A") (if (oldFramed) 320f else 310f) else (if (oldFramed) 880f else 890f)
@@ -134,11 +137,38 @@ data class PosterDocument(
         return copy(layers = slots + divider + frame + other)
     }
 
+    /** Apply one of the additional vector-drawn frames without replacing photos or artwork. */
+    fun applyDecorativeFrame(style: String): PosterDocument {
+        if (mode != PosterMode.VOTING) return this
+        val preset = decorativeFramePresets.firstOrNull { it.style == style } ?: return this
+        val plain = switchVotingFrame(null)
+        val kept = plain.layers.filterNot { layer ->
+            layer.kind == LayerKind.FRAME && decorativeFramePresets.any { it.style == layer.style }
+        }
+        val frame = PosterLayer(
+            kind = LayerKind.FRAME,
+            name = preset.title,
+            x = 600f,
+            y = 450f,
+            width = 1200f,
+            height = 900f,
+            style = preset.style,
+            locked = true,
+        )
+        return plain.copy(layers = kept + frame)
+    }
+
+    fun removeDecorativeFrame(): PosterDocument = copy(
+        layers = layers.filterNot { layer ->
+            layer.kind == LayerKind.FRAME && decorativeFramePresets.any { it.style == layer.style }
+        }
+    )
+
     /** Mirrors the original A/B Reset action: re-centre the photo in its slot,
      *  while keeping the imported original, cutout and backdrop intact.
      *  Advanced native flips/crop/rotation are reset as well. */
     fun resetPhotoToSlot(id: String): PosterDocument {
-        val usesLegacyFrame = layers.any { it.kind == LayerKind.FRAME }
+        val usesLegacyFrame = layers.any { it.kind == LayerKind.FRAME && it.style in setOf("green_gold", "tagda_muqabla") }
         return updateLayer(id) { layer ->
             if (layer.kind != LayerKind.PHOTO) layer else {
                 val originalCenter = when (layer.slot) {
