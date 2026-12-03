@@ -119,6 +119,8 @@ internal val decorativeFramePresets = listOf(
     DecorativeFramePreset("Royal Violet", "royal_violet", 0xffd1b2ff, 0xff452080),
     DecorativeFramePreset("Crimson", "crimson", 0xffffa1ad, 0xff71152d),
     DecorativeFramePreset("Silver", "silver", 0xffeef4ff, 0xff4d5c70),
+    DecorativeFramePreset("Tagda #2: Royal Clash", "tagda_royal_clash", 0xffffd45f, 0xffa65b10),
+    DecorativeFramePreset("Tagda #3: Neon Battle", "tagda_neon_battle", 0xff40cfff, 0xffa155ff),
 )
 
 internal data class BadgeStickerPreset(
