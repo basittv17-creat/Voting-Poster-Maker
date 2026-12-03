@@ -95,8 +95,14 @@ private fun PosterApp(vm: EditorViewModel) {
     val current = document
     val page = if (screen == "editor" && current == null) "projects" else screen
     BackHandler(page != "home") {
-        vm.cancelCutout()
-        screen = if (page == "editor") "gallery" else "home"
+        // Hardware Back first deselects the active layer. A second Back leaves the editor.
+        // Keep this parent-level fallback in sync with the editor's contextual Back handler.
+        if (page == "editor" && vm.document.value?.selectedId != null) {
+            vm.select(null)
+        } else {
+            vm.cancelCutout()
+            screen = if (page == "editor") "gallery" else "home"
+        }
     }
     Scaffold(containerColor = night, snackbarHost = { SnackbarHost(messages) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
@@ -471,47 +477,47 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
         }
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Editor tools" },
-            verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                .horizontalScroll(rememberScrollState())
+                .semantics { contentDescription = "Editor tools" },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (photo != null) {
-                // Keep the selected-photo Back affordance at a stable, accessible width
-                // when the inline cutout panel opens or the tool list changes.
+                // Keep Back, Undo and Redo immediately reachable; the remaining tools
+                // scroll in the same dock instead of nesting independent horizontal rows.
                 TextButton(
                     onClick = ::editorBack,
                     modifier = Modifier.width(72.dp).heightIn(min = 48.dp)
                         .semantics { contentDescription = "Photo toolbar Back" },
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) { Text("Back", maxLines = 1) }
+                Tool("Undo") { dismissPanel(); vm.undo() }
+                Tool("Redo") { dismissPanel(); vm.redo() }
                 Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
                     dismissPanel()
                     pick(photo.id)
                 }
                 if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
-                key(photo.id) {
-                    ToolRow {
-                        Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
-                        Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
-                        Tool("Backgrounds") { openPanel("Photo Background") }
-                        Tool("Crop") { openPanel("Crop") }
-                        Tool("Rotate") { openPanel(""); vm.layer(photo.id) { it.copy(rotation = (it.rotation + 90f) % 360f) } }
-                        Tool("Flip H") { openPanel(""); vm.layer(photo.id) { it.copy(flipX = !it.flipX) } }
-                        Tool("Flip V") { openPanel(""); vm.layer(photo.id) { it.copy(flipY = !it.flipY) } }
-                        Tool("Reset photo") {
-                            openPanel("")
-                            vm.edit { it.resetPhotoToSlot(photo.id) }
-                        }
-                        Tool("Adjust") { openPanel("Adjust") }
-                        Tool("Undo") { dismissPanel(); vm.undo() }
-                        Tool("Redo") { dismissPanel(); vm.redo() }
-                        Tool("Layer options") { openPanel("Selection") }
-                    }
+                Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
+                Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
+                Tool("Backgrounds") { openPanel("Photo Background") }
+                Tool("Crop") { openPanel("Crop") }
+                Tool("Rotate") { openPanel(""); vm.layer(photo.id) { it.copy(rotation = (it.rotation + 90f) % 360f) } }
+                Tool("Flip H") { openPanel(""); vm.layer(photo.id) { it.copy(flipX = !it.flipX) } }
+                Tool("Flip V") { openPanel(""); vm.layer(photo.id) { it.copy(flipY = !it.flipY) } }
+                Tool("Reset photo") {
+                    openPanel("")
+                    vm.edit { it.resetPhotoToSlot(photo.id) }
                 }
-            } else ToolRow {
-                document.layers.filter { it.slot != null }.forEach { photo ->
-                    Tool(photo.slot ?: "Photo") {
-                        vm.select(photo.id)
-                        panel = if (photo.visible && !photo.locked) "" else "Selection"
-                        if (photo.asset == null && !photo.locked) pick(photo.id)
+                Tool("Adjust") { openPanel("Adjust") }
+                Tool("Layer options") { openPanel("Selection") }
+            } else {
+                document.layers.filter { it.slot != null }.forEach { photoLayer ->
+                    Tool(photoLayer.slot ?: "Photo") {
+                        vm.select(photoLayer.id)
+                        panel = if (photoLayer.visible && !photoLayer.locked) "" else "Selection"
+                        if (photoLayer.asset == null && !photoLayer.locked) pick(photoLayer.id)
                     }
                 }
                 Tool("Undo", vm::undo)

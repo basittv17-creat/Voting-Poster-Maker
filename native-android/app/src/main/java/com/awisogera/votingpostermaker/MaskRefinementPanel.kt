@@ -57,6 +57,26 @@ internal fun MaskRefinementPanel(preview: CutoutPreview, vm: EditorViewModel, cl
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Refine cutout", style = MaterialTheme.typography.titleLarge)
         val activeBrush = brush
+        ToolRow {
+            Button(onClick = {
+                if (activeBrush != null) {
+                    saving = true
+                    scope.launch {
+                        try {
+                            vm.replaceCutoutPreview(preview, activeBrush.edited)
+                            close()
+                        } catch (failure: CancellationException) {
+                            throw failure
+                        } catch (_: Exception) {
+                            error = "Could not save the refined preview."
+                        } finally {
+                            saving = false
+                        }
+                    }
+                }
+            }, enabled = activeBrush != null && revision > 0 && activeBrush.canUndo && !saving) { Text("Done") }
+            TextButton(onClick = close, enabled = !saving) { Text("Discard brush edits") }
+        }
         if (activeBrush != null) {
             ToolRow {
                 FilterChip(!restoring, { restoring = false }, label = { Text("Erase") })
@@ -125,25 +145,6 @@ internal fun MaskRefinementPanel(preview: CutoutPreview, vm: EditorViewModel, cl
             if (error == null) CircularProgressIndicator()
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        ToolRow {
-            Button(onClick = {
-                if (activeBrush != null) {
-                    saving = true
-                    scope.launch {
-                        try {
-                            vm.replaceCutoutPreview(preview, activeBrush.edited)
-                            close()
-                        } catch (failure: CancellationException) {
-                            throw failure
-                        } catch (_: Exception) {
-                            error = "Could not save the refined preview."
-                        } finally {
-                            saving = false
-                        }
-                    }
-                }
-            }, enabled = activeBrush != null && revision > 0 && activeBrush.canUndo && !saving) { Text("Done") }
-            TextButton(onClick = close, enabled = !saving) { Text("Discard brush edits") }
-        }
+
     }
 }

@@ -150,9 +150,12 @@ class EditorNavigationTest {
                 awaitText("Show cutout")
                 tap("Show cutout")
                 tap("Refine edges")
-                touch(awaitNode("Cutout brush canvas") {
+                swipe(awaitNode("Cutout brush canvas") {
                     it.contentDescription?.toString() == "Cutout brush canvas"
                 }, "cutout brush canvas")
+                awaitCondition("Mask brush did not record an editable stroke") {
+                    nodes().any { hasLabel(it, "Done") && it.isEnabled }
+                }
                 capture("mask-refinement.png")
                 tapInPanel("Done")
                 awaitText("Preview background removal")
@@ -261,7 +264,14 @@ class EditorNavigationTest {
                                 resolver.delete(fixture, null, null)
                             }
                         }
-                        back()
+                        val photoBack = nodes().firstOrNull {
+                            it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar Back"
+                        }
+                        if (photoBack != null) touch(photoBack, "Photo toolbar Back") else back()
+                        awaitCondition("Photo selection did not clear after leaving its toolbar") {
+                            nodes().none { it.isVisibleToUser &&
+                                it.contentDescription?.toString() == "Photo toolbar Back" }
+                        }
                         persisted(store, draft.id) { it.selectedId == null }
                     }
                     tap("Home")
@@ -271,6 +281,17 @@ class EditorNavigationTest {
             runBlocking { drafts.forEach { PosterDatabase.get(context).posters().delete(it.id) } }
             imported.forEach { store.asset(it).delete() }
         }
+    }
+
+    private fun swipe(node: AccessibilityNodeInfo, label: String) {
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        assertTrue("No visible touch bounds for $label", !rect.isEmpty)
+        val startX = rect.centerX() - rect.width() / 10
+        val endX = rect.centerX() + rect.width() / 10
+        shell("input swipe $startX ${rect.centerY()} $endX ${rect.centerY()} 450")
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        SystemClock.sleep(120)
     }
 
     private fun pinchAndRotate(centerX: Int, centerY: Int) {
