@@ -101,9 +101,9 @@ class EditorNavigationTest {
                     println("VPM gesture: waiting for drag of ${layer.name}")
                     val moved = persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
                     assertEquals(expected.filterNot { it.id == layer.id }, moved.layers.filterNot { it.id == layer.id })
-                    tap("Undo")
+                    tapDock("Undo")
                     persisted(store, seeded.id) { it.layers == expected }
-                    tap("Redo")
+                    tapDock("Redo")
                     persisted(store, seeded.id) { it.layers == moved.layers }
                     val movedLayer = moved.layers.first { it.id == layer.id }
                     val (pinchX, pinchY) = centerOnCanvas(movedLayer)
@@ -114,9 +114,9 @@ class EditorNavigationTest {
                         actual.scale > movedLayer.scale * 1.1f && abs(actual.rotation - movedLayer.rotation) > 10f
                     }
                     assertEquals(moved.layers.filterNot { it.id == layer.id }, transformed.layers.filterNot { it.id == layer.id })
-                    tap("Undo")
+                    tapDock("Undo")
                     persisted(store, seeded.id) { it.layers == moved.layers }
-                    tap("Redo")
+                    tapDock("Redo")
                     persisted(store, seeded.id) { it.layers == transformed.layers }
                     expected = transformed.layers
                 }
@@ -178,7 +178,7 @@ class EditorNavigationTest {
                 refined = appliedSlot.cutout
                 assertEquals(source.name, appliedSlot.asset)
                 assertEquals(fixture.layers.filterNot { it.id == slot.id }, applied.layers.filterNot { it.id == slot.id })
-                tap("Undo")
+                tapDock("Undo")
                 persisted(store, fixture.id) { it.layers == fixture.layers }
             }
         } finally {
