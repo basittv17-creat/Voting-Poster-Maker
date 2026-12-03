@@ -2,6 +2,7 @@ package com.awisogera.votingpostermaker
 
 import android.content.Context
 import android.graphics.*
+import android.graphics.text.LineBreaker
 import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
@@ -216,9 +217,13 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
                 .setAlignment(alignment)
                 .setTextDirection(direction)
                 .setLineSpacing(0f, layer.lineSpacing.coerceIn(0.5f, 3f))
-                .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
                 .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
                 .setIncludePad(true)
+            // LineBreaker constants are available from API 29. Earlier Android versions
+            // retain StaticLayout's compatible default break strategy.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                builder.setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY)
+            }
             if (Build.VERSION.SDK_INT >= 28) builder.setUseLineSpacingFromFallbacks(true)
             return builder.build()
         }
