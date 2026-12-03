@@ -12,7 +12,6 @@ import android.util.LruCache
 import androidx.exifinterface.media.ExifInterface
 import kotlin.math.max
 import kotlin.math.min
-import java.util.concurrent.ConcurrentHashMap
 
 private val legacyFrameAssets = setOf("green_gold", "tagda_muqabla")
 

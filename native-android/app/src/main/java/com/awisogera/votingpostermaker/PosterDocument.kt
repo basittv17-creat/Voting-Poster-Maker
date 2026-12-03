@@ -145,6 +145,26 @@ data class PosterLayer(
     }
 }
 
+/** Align the rotated, scaled layer bounds to the native 1200 × 900 canvas. */
+fun PosterLayer.alignToCanvas(horizontal: String? = null, vertical: String? = null): PosterLayer {
+    val angle = Math.toRadians(rotation.toDouble())
+    val halfWidth = ((abs(width * cos(angle)) + abs(height * sin(angle))) * scale / 2f).toFloat()
+    val halfHeight = ((abs(width * sin(angle)) + abs(height * cos(angle))) * scale / 2f).toFloat()
+    val alignedX = when (horizontal) {
+        "left" -> halfWidth.coerceIn(0f, 600f)
+        "center" -> 600f
+        "right" -> (1200f - halfWidth).coerceIn(0f, 1200f)
+        else -> x
+    }
+    val alignedY = when (vertical) {
+        "top" -> halfHeight.coerceIn(0f, 450f)
+        "center" -> 450f
+        "bottom" -> (900f - halfHeight).coerceIn(0f, 900f)
+        else -> y
+    }
+    return copy(x = alignedX, y = alignedY)
+}
+
 @Serializable
 data class PosterDocument(
     val mode: PosterMode,
@@ -174,25 +194,6 @@ data class PosterDocument(
         )
     }
 
-    /** Align the rotated, scaled layer bounds to the native 1200 × 900 canvas. */
-    fun alignToCanvas(horizontal: String? = null, vertical: String? = null): PosterLayer {
-        val angle = Math.toRadians(rotation.toDouble())
-        val halfWidth = ((abs(width * cos(angle)) + abs(height * sin(angle))) * scale / 2f).toFloat()
-        val halfHeight = ((abs(width * sin(angle)) + abs(height * cos(angle))) * scale / 2f).toFloat()
-        val alignedX = when (horizontal) {
-            "left" -> halfWidth.coerceIn(0f, 600f)
-            "center" -> 600f
-            "right" -> (1200f - halfWidth).coerceIn(0f, 1200f)
-            else -> x
-        }
-        val alignedY = when (vertical) {
-            "top" -> halfHeight.coerceIn(0f, 450f)
-            "center" -> 450f
-            "bottom" -> (900f - halfHeight).coerceIn(0f, 900f)
-            else -> y
-        }
-        return copy(x = alignedX, y = alignedY)
-    }
 
     /** Change the exact legacy frame without deleting either portrait or its edits.
      *  Keeps layer IDs, masks, text, stickers and other user-created objects intact. */
