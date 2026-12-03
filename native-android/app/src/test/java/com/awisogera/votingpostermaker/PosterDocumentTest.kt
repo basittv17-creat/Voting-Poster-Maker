@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PosterDocumentTest {
+    @Test fun defaultVotingTemplateIncludesEditableABVSAndNameplates() {
+        val document = templates(PosterMode.VOTING).first().create(PosterMode.VOTING)
+        assertEquals(setOf("A", "B"), document.layers.filter { it.kind == LayerKind.PHOTO }.mapNotNull { it.slot }.toSet())
+        assertEquals(1, document.layers.count { it.kind == LayerKind.VS && it.text == "VS" })
+        assertEquals(setOf("A nameplate", "B nameplate"), document.layers
+            .filter { it.kind == LayerKind.TEXT && it.name.endsWith("nameplate") }
+            .map { it.name }.toSet())
+        assertEquals("Candidate A", document.layers.first { it.name == "A nameplate" }.text)
+        assertEquals("Candidate B", document.layers.first { it.name == "B nameplate" }.text)
+    }
+
     @Test fun changingALeavesBIntact() {
         val document = templates(PosterMode.VOTING).first().create(PosterMode.VOTING)
         val (a, b) = document.layers

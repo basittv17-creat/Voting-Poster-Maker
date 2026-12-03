@@ -57,31 +57,39 @@ class ProjectStore(private val context: Context) {
     fun read(poster: SavedPoster): PosterDocument = json.decodeFromString(poster.data)
 
     suspend fun delete(id: String) {
+        // Only consider assets that belonged to the removed project. A global sweep
+        // could delete an unsaved cutout preview or an import still being edited.
+        val removedAssets = try {
+            dao.all().firstOrNull { it.id == id }?.let { read(it).assetKeys() }.orEmpty()
+        } catch (_: Exception) {
+            emptySet()
+        }
         dao.delete(id)
-        val referencedAssets = try {
-            dao.all().flatMap { saved ->
-                val document = read(saved)
-                buildList {
-                    document.background.image?.let(::add)
-                    document.layers.forEach { layer ->
-                        layer.asset?.let(::add)
-                        layer.cutout?.let(::add)
-                        layer.backdrop.image?.let(::add)
-                        layer.fontAsset?.let(::add)
-                    }
-                }
-            }.toSet()
+        if (removedAssets.isEmpty()) return
+
+        val remainingAssets = try {
+            dao.all().flatMap { read(it).assetKeys() }.toSet()
         } catch (_: Exception) {
             // A corrupt remaining project must never cause user assets to be deleted.
             return
         }
+        val unusedAssets = removedAssets - remainingAssets
         withContext(Dispatchers.IO) {
-            assets.listFiles()?.forEach { file ->
-                if (file.isFile && file.name !in referencedAssets &&
-                    file.name.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
-                    file.delete()
+            unusedAssets.forEach { key ->
+                if (key.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
+                    asset(key).takeIf(File::isFile)?.delete()
                 }
             }
+        }
+    }
+
+    private fun PosterDocument.assetKeys(): Set<String> = buildSet {
+        background.image?.let(::add)
+        layers.forEach { layer ->
+            layer.asset?.let(::add)
+            layer.cutout?.let(::add)
+            layer.backdrop.image?.let(::add)
+            layer.fontAsset?.let(::add)
         }
     }
 

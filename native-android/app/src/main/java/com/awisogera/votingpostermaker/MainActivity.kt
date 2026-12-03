@@ -71,19 +71,25 @@ private fun PosterApp(vm: EditorViewModel) {
     val scope = rememberCoroutineScope()
     val preferences = remember(context.applicationContext) { EditorPreferences(context.applicationContext) }
     val resume by preferences.resumeDesign.collectAsStateWithLifecycle(initialValue = null)
+    val hasLaunched by preferences.hasLaunched.collectAsStateWithLifecycle(initialValue = null)
     var startupHandled by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SavedPoster?>(null) }
-    LaunchedEffect(resume, savedProjects, screen) {
-        if (!startupHandled && resume != null) {
-            if (resume == true && savedProjects == null && screen == "home") return@LaunchedEffect
+    LaunchedEffect(resume, hasLaunched, savedProjects, screen) {
+        if (!startupHandled && resume != null && hasLaunched != null && savedProjects != null) {
             startupHandled = true
-            if (resume == true && screen == "home") {
+            if (hasLaunched == false && savedProjects.isEmpty() && screen == "home") {
+                // First install: open the editable A/B vs VS starter layout immediately.
+                mode = PosterMode.VOTING
+                vm.open(templates(PosterMode.VOTING).first().create(PosterMode.VOTING))
+                screen = "editor"
+            } else if (resume == true && screen == "home") {
                 val latest = projects.firstOrNull()
                 if (latest != null && vm.open(latest)) {
                     mode = vm.document.value?.mode ?: mode
                     screen = "editor"
                 }
             }
+            preferences.setHasLaunched(true)
         }
     }
     LaunchedEffect(notice) {

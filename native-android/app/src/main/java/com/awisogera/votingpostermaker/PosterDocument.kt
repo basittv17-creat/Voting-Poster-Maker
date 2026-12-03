@@ -256,7 +256,13 @@ data class PosterDocument(
     }
 }
 
-data class PosterTemplate(val name: String, val background: Backdrop, val frame: String? = null, val title: String? = null) {
+data class PosterTemplate(
+    val name: String,
+    val background: Backdrop,
+    val frame: String? = null,
+    val title: String? = null,
+    val defaultCompetitionLayout: Boolean = false,
+) {
     fun create(mode: PosterMode): PosterDocument {
         val photos = if (mode == PosterMode.VOTING) listOf(
             photo("A", if (frame == null) 310f else 320f, 500f),
@@ -274,7 +280,56 @@ data class PosterTemplate(val name: String, val background: Backdrop, val frame:
             PosterLayer(kind = LayerKind.SHAPE, name = "Legacy divider", x = 590f, y = 410f,
                 width = 7f, height = 680f, locked = true)
         )
-        return PosterDocument(mode, title = name, background = background, layers = photos + divider + frameLayer + headline)
+        val competitionLayers = if (mode == PosterMode.VOTING && defaultCompetitionLayout) listOf(
+            PosterLayer(
+                kind = LayerKind.SHAPE, name = "A badge", x = 130f, y = 180f,
+                width = 108f, height = 108f, style = "Circle",
+                color = 0xffd7263d, stroke = 5f, strokeColor = 0xffffd166,
+            ),
+            PosterLayer(
+                kind = LayerKind.TEXT, name = "A label", text = "A", x = 130f, y = 180f,
+                width = 100f, height = 100f, fontSize = 62f, bold = true,
+                color = 0xffffffff, autoFitText = true,
+            ),
+            PosterLayer(
+                kind = LayerKind.SHAPE, name = "B badge", x = 1070f, y = 180f,
+                width = 108f, height = 108f, style = "Circle",
+                color = 0xff2563eb, stroke = 5f, strokeColor = 0xffffd166,
+            ),
+            PosterLayer(
+                kind = LayerKind.TEXT, name = "B label", text = "B", x = 1070f, y = 180f,
+                width = 100f, height = 100f, fontSize = 62f, bold = true,
+                color = 0xffffffff, autoFitText = true,
+            ),
+            PosterLayer(
+                kind = LayerKind.VS, name = "VS", text = "VS", x = 600f, y = 430f,
+                width = 180f, height = 126f, style = "Classic Competition",
+                color = 0xffffffff, accent = 0xffffd166, strokeColor = 0xff4a154b,
+                fontSize = 70f, bold = true,
+            ),
+            PosterLayer(
+                kind = LayerKind.TEXT, name = "A nameplate", text = "Candidate A",
+                x = 310f, y = 800f, width = 440f, height = 88f,
+                backdrop = Backdrop(0xff173b73, 0xff0d1f42),
+                color = 0xffffffff, fontSize = 44f, bold = true, autoFitText = true,
+                textAlign = "center", verticalTextAlign = "center",
+                textPadding = 10f, textBackgroundRadius = 20f,
+            ),
+            PosterLayer(
+                kind = LayerKind.TEXT, name = "B nameplate", text = "Candidate B",
+                x = 890f, y = 800f, width = 440f, height = 88f,
+                backdrop = Backdrop(0xff6a1830, 0xffb42348),
+                color = 0xffffffff, fontSize = 44f, bold = true, autoFitText = true,
+                textAlign = "center", verticalTextAlign = "center",
+                textPadding = 10f, textBackgroundRadius = 20f,
+            ),
+        ) else emptyList()
+        return PosterDocument(
+            mode,
+            title = name,
+            background = background,
+            layers = photos + divider + frameLayer + headline + competitionLayers,
+        )
     }
 
     private fun photo(slot: String, x: Float, width: Float) =
@@ -283,7 +338,7 @@ data class PosterTemplate(val name: String, val background: Backdrop, val frame:
 }
 
 fun templates(mode: PosterMode): List<PosterTemplate> = if (mode == PosterMode.VOTING) listOf(
-    PosterTemplate("Blue vs Purple", Backdrop(0xff101d42, 0xff29104d)),
+    PosterTemplate("Blue vs Purple", Backdrop(0xff101d42, 0xff29104d), defaultCompetitionLayout = true),
     PosterTemplate("Green & Gold", Backdrop(0xff092b20, 0xff726019), "green_gold"),
     PosterTemplate("Tagda Muqabla #1", Backdrop(0xffef67d2), "tagda_muqabla"),
     PosterTemplate("Red vs Blue", Backdrop(0xff521019, 0xff143d88), title = "CAST YOUR VOTE"),

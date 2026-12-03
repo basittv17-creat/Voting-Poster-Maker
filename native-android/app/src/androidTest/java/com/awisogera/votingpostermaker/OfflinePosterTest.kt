@@ -318,6 +318,35 @@ class OfflinePosterTest {
     }
 
     @Test
+    fun deletingOneProjectDoesNotSweepUnrelatedOrSharedAssets() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = ProjectStore(context)
+        val sharedAsset = store.newAsset().apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val transientAsset = store.newAsset().apply { writeBytes(byteArrayOf(4, 5, 6)) }
+        val first = PosterDocument(
+            PosterMode.SINGLE,
+            layers = listOf(PosterLayer(kind = LayerKind.PHOTO, name = "Shared photo", asset = sharedAsset.name)),
+        )
+        val second = first.copy(id = "shared-copy-${System.nanoTime()}", title = "Shared copy")
+        try {
+            store.save(first)
+            store.save(second)
+            store.delete(first.id)
+            assertTrue("Asset shared by another project must remain", sharedAsset.exists())
+            assertTrue("Unrelated temporary asset must remain", transientAsset.exists())
+
+            store.delete(second.id)
+            assertFalse("Asset can be removed after its final project is deleted", sharedAsset.exists())
+            assertTrue("Deleting a project must not sweep unrelated temporary assets", transientAsset.exists())
+        } finally {
+            store.delete(first.id)
+            store.delete(second.id)
+            sharedAsset.delete()
+            transientAsset.delete()
+        }
+    }
+
+    @Test
     fun squareCanvasExportDoesNotStretchCircularArtwork() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val renderer = PosterRenderer(context, ProjectStore(context))

@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import java.io.File
 import android.graphics.Bitmap
 import kotlin.math.abs
@@ -30,6 +31,11 @@ import java.util.UUID
 
 class EditorNavigationTest {
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+    @Before
+    fun markExistingInstallForNavigationTests() = runBlocking {
+        EditorPreferences(InstrumentationRegistry.getInstrumentation().targetContext).setHasLaunched(true)
+    }
 
     @Test
     fun eachModeOpensEditorAndBackClosesExportFirst() {
