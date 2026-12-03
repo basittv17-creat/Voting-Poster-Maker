@@ -81,8 +81,10 @@ fun PosterCanvas(
             val ratio = min(size.width / document.width, size.height / document.height)
             if (ratio <= 0f) return@awaitEachGesture
 
-            val viewportWidth = document.width * ratio * liveZoom
-            val viewportHeight = document.height * ratio * liveZoom
+            val baseViewportWidth = document.width * ratio
+            val baseViewportHeight = document.height * ratio
+            val viewportWidth = baseViewportWidth * liveZoom
+            val viewportHeight = baseViewportHeight * liveZoom
             val viewportLeft = (size.width - viewportWidth) / 2f + livePan.x
             val viewportTop = (size.height - viewportHeight) / 2f + livePan.y
             val designScale = min(viewportWidth / 1200f, viewportHeight / 900f)
@@ -122,8 +124,8 @@ fun PosterCanvas(
                         gestureZoom = (gestureZoom * gestureZoomDelta).coerceIn(1f, 4f)
                         val nextPan = gesturePan + gesturePanDelta
                         gesturePan = Offset(
-                            nextPan.x.coerceIn(-viewportWidth * gestureZoom / 2f, viewportWidth * gestureZoom / 2f),
-                            nextPan.y.coerceIn(-viewportHeight * gestureZoom / 2f, viewportHeight * gestureZoom / 2f),
+                            nextPan.x.coerceIn(-baseViewportWidth * gestureZoom / 2f, baseViewportWidth * gestureZoom / 2f),
+                            nextPan.y.coerceIn(-baseViewportHeight * gestureZoom / 2f, baseViewportHeight * gestureZoom / 2f),
                         )
                         updateViewport(gestureZoom, gesturePan)
                     } else if (moved && layer != null) {

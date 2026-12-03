@@ -46,8 +46,13 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
             8 -> matrix.setRotate(-90f)
         }
         if (matrix.isIdentity) return bitmap
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-            .also { if (it !== bitmap) bitmap.recycle() }
+        return try {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                .also { if (it !== bitmap) bitmap.recycle() }
+        } catch (failure: Throwable) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            throw failure
+        }
     }
 
     fun keys(document: PosterDocument): List<String> = buildList {
