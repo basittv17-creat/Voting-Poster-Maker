@@ -415,16 +415,27 @@ class EditorNavigationTest {
 
     private fun tapDock(label: String) {
         // Scroll and hit-test the actual nested tool strip, not the fixed Back button
-        // or the full dock. This prevents taps landing on partially clipped buttons.
+        // or the full dock. Prefer the clickable Material button node over its Text child.
         val strip = bounds("Editor tool strip")
-        fun visible() = nodes().firstOrNull { node ->
-            val rect = Rect().also(node::getBoundsInScreen)
-            node.isVisibleToUser && hasLabel(node, label) &&
-                strip.contains(rect.centerX(), rect.centerY()) && rect.width() >= 12
+        fun visible(): AccessibilityNodeInfo? {
+            val candidates = nodes().filter { node ->
+                val rect = Rect().also(node::getBoundsInScreen)
+                node.isVisibleToUser && hasLabel(node, label) &&
+                    strip.contains(rect.centerX(), rect.centerY()) && rect.width() >= 12
+            }
+            return candidates.firstOrNull { it.isClickable } ?: candidates.firstOrNull()
         }
         for (forward in listOf(true, false)) {
             repeat(10) {
-                visible()?.let { touch(it, label); return }
+                visible()?.let { node ->
+                    if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                        SystemClock.sleep(220)
+                    } else {
+                        touch(node, label)
+                    }
+                    return
+                }
                 val start = strip.left + strip.width() * 4 / 5
                 val end = strip.left + strip.width() / 5
                 val y = strip.centerY()
