@@ -10,6 +10,8 @@ import androidx.exifinterface.media.ExifInterface
 import kotlin.math.max
 import kotlin.math.min
 
+private val legacyFrameAssets = setOf("green_gold", "tagda_muqabla")
+
 class PosterRenderer(private val context: Context, private val store: ProjectStore) {
     fun load(key: String, maxEdge: Int): Bitmap? {
         val bundled = key.startsWith("frame:")
@@ -48,7 +50,7 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
         document.layers.filter { it.visible }.forEach { layer ->
             (layer.cutout ?: layer.asset)?.let(::add)
             layer.backdrop.image?.let(::add)
-            if (layer.kind == LayerKind.FRAME) add("frame:${layer.style}")
+            if (layer.kind == LayerKind.FRAME && layer.style in legacyFrameAssets) add("frame:${layer.style}")
         }
     }.distinct()
 
@@ -107,8 +109,13 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
                     }
                     if (layer.stroke > 0) outline(canvas, box, layer.strokeColor.toInt(), layer.stroke)
                 }
-                LayerKind.TEXT, LayerKind.STICKER -> {
+                LayerKind.TEXT -> {
                     backdrop(canvas, layer.backdrop, box, bitmaps)
+                    text(canvas, layer, box)
+                }
+                LayerKind.STICKER -> {
+                    if (layer.style == "badge") drawBadgeSticker(canvas, layer, box)
+                    else backdrop(canvas, layer.backdrop, box, bitmaps)
                     text(canvas, layer, box)
                 }
                 LayerKind.VS -> {
@@ -118,7 +125,11 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
                     outline(canvas, box, layer.accent.toInt(), 4f)
                     text(canvas, layer, box)
                 }
-                LayerKind.FRAME -> bitmaps["frame:${layer.style}"]?.let { canvas.drawBitmap(it, null, box, paint) }
+                LayerKind.FRAME -> {
+                    val frameBitmap = bitmaps["frame:${layer.style}"]
+                    if (frameBitmap != null) canvas.drawBitmap(frameBitmap, null, box, paint)
+                    else drawDecorativeFrame(canvas, layer.style, box)
+                }
                 LayerKind.SHAPE -> shape(canvas, layer, box, paint)
             }
             canvas.restoreToCount(contents)
@@ -148,6 +159,7 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
             textSize = layer.fontSize
             color = layer.color.toInt()
             isUnderlineText = layer.underline
+            letterSpacing = layer.letterSpacing
         }
         val layout = StaticLayout.Builder.obtain(layer.text, 0, layer.text.length, paint,
             (box.width() - 12).toInt().coerceAtLeast(1))
@@ -170,12 +182,62 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
             paint.color = layer.color.toInt()
         }
         if (layer.shadow > 0) paint.setShadowLayer(layer.shadow, 2f, 3f, (layer.shadowColor ?: layer.strokeColor).toInt())
-        if (layer.accent != 0L && layer.kind == LayerKind.TEXT) {
+        if (layer.accent != 0L && layer.kind in listOf(LayerKind.TEXT, LayerKind.STICKER)) {
             paint.shader = LinearGradient(0f, 0f, 0f, layout.height.toFloat().coerceAtLeast(1f),
                 layer.color.toInt(), layer.accent.toInt(), Shader.TileMode.CLAMP)
         }
         layout.draw(canvas)
         canvas.restoreToCount(save)
+    }
+
+    private fun drawBadgeSticker(canvas: Canvas, layer: PosterLayer, box: RectF) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = LinearGradient(
+            box.left, box.top, box.right, box.bottom,
+            layer.backdrop.top.toInt(), layer.backdrop.bottom.toInt(), Shader.TileMode.CLAMP,
+        )
+        val radius = (box.height() * .28f).coerceAtLeast(18f)
+        canvas.drawRoundRect(box, radius, radius, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 5f
+        paint.color = layer.strokeColor.toInt()
+        canvas.drawRoundRect(RectF(box).apply { inset(7f, 7f) }, radius * .82f, radius * .82f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = layer.accent.toInt()
+        canvas.drawCircle(box.left + 26f, box.centerY(), 7f, paint)
+        canvas.drawCircle(box.right - 26f, box.centerY(), 7f, paint)
+    }
+
+    private fun drawDecorativeFrame(canvas: Canvas, style: String, box: RectF) {
+        val preset = decorativeFramePresets.firstOrNull { it.style == style } ?: return
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val outer = RectF(box).apply { inset(18f, 18f) }
+        paint.shader = LinearGradient(
+            outer.left, outer.top, outer.right, outer.bottom,
+            preset.primary.toInt(), preset.secondary.toInt(), Shader.TileMode.CLAMP,
+        )
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 14f
+        canvas.drawRoundRect(outer, 34f, 34f, paint)
+        paint.shader = null
+        paint.color = preset.secondary.toInt()
+        paint.strokeWidth = 5f
+        canvas.drawRoundRect(RectF(box).apply { inset(43f, 43f) }, 24f, 24f, paint)
+        paint.style = Paint.Style.FILL
+        val cornerX = listOf(outer.left + 34f, outer.right - 34f)
+        val cornerY = listOf(outer.top + 34f, outer.bottom - 34f)
+        cornerX.forEach { x ->
+            cornerY.forEach { y ->
+                paint.color = preset.primary.toInt()
+                canvas.drawCircle(x, y, 19f, paint)
+                paint.color = preset.secondary.toInt()
+                canvas.drawCircle(x, y, 9f, paint)
+            }
+        }
+        paint.color = preset.primary.toInt()
+        canvas.drawRoundRect(RectF(-118f, outer.top - 4f, 118f, outer.top + 15f), 10f, 10f, paint)
+        canvas.drawRoundRect(RectF(-118f, outer.bottom - 15f, 118f, outer.bottom + 4f), 10f, 10f, paint)
     }
 
     private fun filter(layer: PosterLayer): ColorMatrixColorFilter {
