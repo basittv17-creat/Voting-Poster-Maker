@@ -78,12 +78,14 @@ class EditorNavigationTest {
                     val (x, y) = centerOnCanvas(layer)
                     shell("input tap $x $y")
                     awaitText(layer.name)
+                    println("VPM gesture: waiting for selection of ${layer.name}")
                     val selected = persisted(store, seeded.id) { it.selectedId == layer.id }
                     assertEquals(expected, selected.layers)
 
                     val (startX, startY) = centerOnCanvas(layer)
                     println("VPM gesture test: dragging ${layer.name} from ($startX,$startY)")
                     shell("input swipe $startX $startY ${startX + 32} $startY 400")
+                    println("VPM gesture: waiting for drag of ${layer.name}")
                     val moved = persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
                     assertEquals(expected.filterNot { it.id == layer.id }, moved.layers.filterNot { it.id == layer.id })
                     tapDock("Undo")
@@ -93,6 +95,7 @@ class EditorNavigationTest {
                     val movedLayer = moved.layers.first { it.id == layer.id }
                     val (pinchX, pinchY) = centerOnCanvas(movedLayer)
                     pinchAndRotate(pinchX, pinchY)
+                    println("VPM gesture: waiting for pinch/rotate of ${layer.name}")
                     val transformed = persisted(store, seeded.id) {
                         val actual = it.layers.first { candidate -> candidate.id == layer.id }
                         actual.scale > movedLayer.scale * 1.1f && abs(actual.rotation - movedLayer.rotation) > 10f
@@ -210,6 +213,7 @@ class EditorNavigationTest {
                                     put(MediaStore.Images.Media.IS_PENDING, 0)
                                 }, null, null))
 
+                                println("VPM picker: slot=${slot.slot}, replacement=$index")
                                 if (index == 0) {
                                     // Moving from A to B must first leave the selected-photo dock.
                                     // The Compose editor intentionally has one contextual bottom dock.
@@ -232,6 +236,14 @@ class EditorNavigationTest {
                                         !node.contentDescription.isNullOrBlank()
                                 }
                                 touch(thumbnail, "system Photo Picker thumbnail")
+                                println("VPM picker: tapped thumbnail; waiting for the picker result")
+                                awaitCondition("Photo Picker did not return after selecting a thumbnail") {
+                                    nodes().none { node ->
+                                        node.packageName?.toString()?.let { pkg ->
+                                            pkg.contains("providers.media") || pkg.contains("photopicker")
+                                        } == true
+                                    }
+                                }
                                 val previous = expected.first { it.id == slot.id }.asset
                                 val result = persisted(store, draft.id) {
                                     val asset = it.layers.first { layer -> layer.id == slot.id }.asset
@@ -310,10 +322,18 @@ class EditorNavigationTest {
 
     private fun persisted(store: ProjectStore, id: String, matches: (PosterDocument) -> Boolean): PosterDocument =
         runBlocking {
-            withTimeout(15_000) {
-                store.projects.first { records ->
-                    records.any { it.id == id && matches(store.read(it)) }
-                }.first { it.id == id }.let(store::read)
+            try {
+                withTimeout(15_000) {
+                    store.projects.first { records ->
+                        records.any { it.id == id && matches(store.read(it)) }
+                    }.first { it.id == id }.let(store::read)
+                }
+            } catch (failure: kotlinx.coroutines.TimeoutCancellationException) {
+                val current = store.projects.first().firstOrNull { it.id == id }?.let(store::read)
+                val state = current?.let { doc ->
+                    "selectedId=${doc.selectedId}; layers=${doc.layers.joinToString { layer -> "${layer.name}(x=${layer.x},y=${layer.y},scale=${layer.scale},rotation=${layer.rotation},asset=${layer.asset})" }}"
+                } ?: "project row missing"
+                throw AssertionError("Timed out waiting for project $id; current state: $state", failure)
             }
         }
 
@@ -432,6 +452,11 @@ class EditorNavigationTest {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
         assertTrue("No visible touch bounds for $label", !bounds.isEmpty)
+        if (label == "system Photo Picker thumbnail") {
+            shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            return
+        }
         if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             SystemClock.sleep(120)
