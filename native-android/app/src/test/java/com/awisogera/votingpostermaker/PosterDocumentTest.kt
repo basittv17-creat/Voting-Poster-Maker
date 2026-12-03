@@ -171,6 +171,33 @@ class PosterDocumentTest {
     }
 
 
+    @Test fun typographyDirectionAlignmentCaseAndFitSettingsRoundTrip() {
+        val layer = PosterLayer(
+            kind = LayerKind.TEXT,
+            name = "Urdu headline",
+            text = "vote now\nپاکستان",
+            textDirection = "rtl",
+            verticalTextAlign = "bottom",
+            textCase = "uppercase",
+            autoFitText = true,
+            textPadding = 18f,
+            textBackgroundRadius = 42f,
+            shadowOffsetX = -5f,
+            shadowOffsetY = 8f,
+        )
+        assertEquals("VOTE NOW\nپاکستان", layer.displayText())
+        assertEquals("Vote Now\nپاکستان", layer.copy(textCase = "title").displayText())
+        assertEquals("vote now\nپاکستان", layer.copy(textCase = "original").displayText())
+        assertEquals(layer, Json.decodeFromString<PosterLayer>(Json.encodeToString(layer)))
+    }
+
+    @Test fun nativeFontFamiliesAreDistinctAndroidFamilies() {
+        assertTrue(nativeTextFonts.size >= 8)
+        assertEquals(nativeTextFonts.size, nativeTextFonts.map { it.second }.distinct().size)
+        assertTrue(nativeTextFonts.any { it.second == "sans-serif-black" })
+        assertTrue(nativeTextFonts.any { it.second == "monospace" })
+    }
+
     @Test fun modernTextPresetsAndLetterSpacingAreSerializable() {
         assertEquals(6, modernTextPresets.size)
         assertEquals(6, modernTextPresets.map { it.title }.distinct().size)

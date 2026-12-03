@@ -32,3 +32,10 @@ The latest installed release on `main` is versionCode **11** (versionName 10.1).
 
 ## Remove the legacy HTML dependency safely
 The native app now bundles exact copies of the two used voting frame PNGs and the previously unused third legacy frame under `native-android/app/src/main/assets/frames/`. They were extracted byte-for-byte from the existing embedded HTML data URIs. Gradle no longer reads `../www/index.html` to build native app frames. Do not mistake this for full functional parity or production cutover; legacy Capacitor files must remain in `main` until the native replacement is fully verified and production signing/upgrade succeeds. On final cutover, archive or remove obsolete Capacitor/HTML build steps only when the native `main` workflow is proven to produce a correctly signed Android release and preserve the new owner-selected app icon.
+
+
+## Native typography update — December 3, 2026
+
+The latest native source candidate is **10.5 / versionCode 15**. Typography controls now support RTL/LTR/automatic direction, vertical alignment, case transforms, Android-native font families, imported fonts, optional auto-fit, text padding and rounded backgrounds, gradient accents, custom ARGB colors, and shadow offsets. Text rendering now clips to the text layer, uses fallback font metrics for complex scripts, and caches imported typefaces. New text layers start with fit-to-box enabled; older saved designs retain their original setting through serialization defaults.
+
+Application source remains Kotlin/Jetpack Compose in `native-android`. Platform XML, Gradle Kotlin DSL, and GitHub workflow YAML remain configuration files; the old Capacitor Java/JavaScript tree is isolated and is not compiled into the native module.

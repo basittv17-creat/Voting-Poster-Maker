@@ -58,3 +58,12 @@ These are account/listing settings; they cannot be completed by adding code to t
 ## Release boundary
 
 A successful signed build and an accepted internal-testing upload do not prove production readiness. Keep the existing Capacitor app on `main` until the owner-approved parity matrix, manual QA, legacy-data behavior and Play-distributed signed upgrade are verified.
+
+
+## Latest typography-enhanced native candidate — December 3, 2026
+
+Use **versionName 10.5 / versionCode 15** for the next Internal testing upload. This supersedes the earlier 10.4 / 14 candidate described in the historical baseline above. Confirm that code 15 has not already been used in any Play Console track before uploading.
+
+The native text editor now includes explicit Auto/LTR/RTL direction, horizontal and vertical alignment, Original/Uppercase/Lowercase/Title case, Android-native typeface families, imported-font selection, auto-fit-to-box, adjustable text padding and rounded text backgrounds, gradient text accents, custom ARGB/RGB color entry, and adjustable shadow offsets. Existing saved designs remain readable because the added typography fields have backward-compatible defaults. The native renderer now clips text to its layer bounds, fits text when enabled, uses Android fallback-font line metrics for complex scripts, and caches imported typefaces.
+
+All application logic and the new typography implementation are Kotlin in `native-android/app/src/main/java`. Gradle Kotlin DSL, Android XML resources/manifests, and CI YAML are build/platform configuration rather than mixed application languages. The legacy Capacitor Java/JavaScript tree remains isolated as the old app/reference and is not a dependency of the native Kotlin module.

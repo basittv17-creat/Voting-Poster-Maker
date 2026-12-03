@@ -57,3 +57,8 @@ CI covers layered 3840 × 2880 PNG output, mask pixels, the compare/refine/apply
 
 ## 26 Nov 2026 legacy-source decoupling (PR only)
 The native Gradle build no longer depends on the 4.3 MB HTML source to extract voting-frame PNGs. Two used legacy frames and the unused third frame are preserved as native `assets/frames/*.png`. This permits a future native-only `main` release without shipping a WebView or relying on legacy JavaScript. The **existing installed Capacitor app and current main release remain unchanged** pending signed upgrade, verified app parity, real-device QA, and native release workflow cutover. Icon `voting_poster_icon.webp` remains identical to the current owner's icon on main; native versionCode is 12 vs main 11.
+
+
+## Latest native typography candidate — December 3, 2026
+
+The current branch candidate is **10.5 / versionCode 15**. Text editing and rendering now include Urdu/Arabic RTL controls, automatic and LTR directions, vertical alignment, case transformations, Android-native font families, imported-font caching, optional auto-fit, custom colors, gradient text, text background padding/rounding, and shadow offsets. Backward-compatible defaults preserve previously saved JSON designs. Only the Kotlin native module is used for the native app build; legacy Capacitor Java/JavaScript files remain separate as migration reference.
