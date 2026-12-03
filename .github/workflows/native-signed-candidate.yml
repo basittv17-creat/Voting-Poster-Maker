@@ -135,13 +135,40 @@ jobs:
             exit 1
           fi
           version_code=$(echo "$package_line" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-          if ! [[ "$version_code" =~ ^[0-9]+$ ]] || [ "$version_code" -le 12 ]; then
-            echo "::error::Kotlin version code must exceed the latest main release versionCode 12 (v10.2)."
+          if ! [[ "$version_code" =~ ^[0-9]+$ ]] || [ "$version_code" -le 13 ]; then
+            echo "::error::Kotlin version code must exceed the previous native candidate versionCode 13 (v10.3)."
             exit 1
           fi
           echo "Release candidate application ID verified; versionCode=$version_code"
+          badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$new_apk")
+          target_line=$(printf '%s\\n' "$badging" | grep -m1 '^targetSdkVersion:')
+          if [[ "$target_line" != "targetSdkVersion:'36'" ]]; then
+            echo "::error::Google Play mobile release must target API 36 or higher; found: $target_line"
+            exit 1
+          fi
+          echo "Google Play target API verified: $target_line"
+          permission_report=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$new_apk")
+          for permission in \\
+            android.permission.INTERNET \\
+            android.permission.READ_EXTERNAL_STORAGE \\
+            android.permission.WRITE_EXTERNAL_STORAGE \\
+            android.permission.READ_MEDIA_IMAGES \\
+            android.permission.READ_MEDIA_VIDEO \\
+            android.permission.READ_MEDIA_VISUAL_USER_SELECTED \\
+            android.permission.MANAGE_EXTERNAL_STORAGE \\
+            android.permission.CAMERA \\
+            android.permission.RECORD_AUDIO \\
+            android.permission.ACCESS_FINE_LOCATION \\
+            android.permission.ACCESS_COARSE_LOCATION; do
+            if grep -Fq "$permission" <<< "$permission_report"; then
+              echo "::error::Unexpected broad permission in the native release manifest: $permission"
+              exit 1
+            fi
+          done
+          echo "Least-privilege manifest verified: no network, broad media/storage, camera, microphone or location permission."
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$new_apk"
-          echo "Release APK has 16 KB ZIP alignment for uncompressed native libraries."
+          bash scripts/check-16kb-alignment.sh "$new_apk"
+          echo "Release APK passed 16 KB ZIP and 64-bit ELF alignment checks."
           # This is upload-key compatibility, NOT Play App Signing, live Play policy approval
           # or evidence of an in-place update of the Play-distributed installation.
       - uses: actions/upload-artifact@v4

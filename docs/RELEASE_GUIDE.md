@@ -2,6 +2,14 @@
 
 `main` continues producing the existing Capacitor release. The independent native PR check builds a debug APK and runs document tests. Keep the migration in draft until legacy parity, device verification, and the signing upgrade have been exercised.
 
+## Current Native Play candidate — 3 December 2026
+
+The native branch now prepares versionName **10.4** / versionCode **14**, with application ID `com.awisogera.votingpostermaker`, minSdk 24 and targetSdk 36. The signed candidate workflow must produce both the upload-signed AAB and APK from the exact current branch commit. It verifies the existing upload-certificate lineage, API target, least-privilege permissions, 16 KB ZIP alignment and 64-bit ELF LOAD-segment alignment.
+
+The app exposes its privacy policy from Home → Privacy policy. The repository's `privacy-policy.html` is the corresponding public policy page. Play Console Data safety, ads, content rating, target audience, store listing assets/contact details, and release-track declarations still require owner completion in the Console. The actual highest versionCode already uploaded to Play Console must be checked there; if it is 14 or higher, increment the native versionCode before upload.
+
+Run `bash scripts/check-16kb-alignment.sh app/build/outputs/apk/release/app-release.apk` from `native-android` to inspect 64-bit native library ELF segments.
+
 The native application uses version code 12 and version name 12.0. Before cutover, compare version code with the latest Play build, configure the authorized release signing path, verify the production certificate lineage, and test a signed upgrade on-device. Verify the AAB signature before distribution. Keep signing configuration and material outside source control.
 
 ## Verify a native release candidate

@@ -50,6 +50,19 @@ class EditorNavigationTest {
     }
 
     @Test
+    fun privacyPolicyIsAvailableFromHome() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitText("Create a poster")
+            tap("Privacy policy")
+            awaitText("Privacy Policy")
+            awaitText("This version has no account sign-in, advertising, analytics, or in-app purchases.")
+            awaitText("For privacy questions, use the developer contact information shown on the Google Play listing.")
+            back()
+            awaitText("Create a poster")
+        }
+    }
+
+    @Test
     fun touchingAndDraggingPhotosChangesOnlyTheIntendedLayer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -414,35 +427,33 @@ class EditorNavigationTest {
     }
 
     private fun tapDock(label: String) {
-        // Scroll and hit-test the actual nested tool strip, not the fixed Back button
-        // or the full dock. Prefer the clickable Material button node over its Text child.
+        // The editor dock is horizontally scrollable. Scroll until the whole button is
+        // visible, then use a real screen-coordinate touch. ACTION_CLICK can report success
+        // for a Compose node without delivering the click to its Material button.
         val strip = bounds("Editor tool strip")
         fun visible(): AccessibilityNodeInfo? {
             val candidates = nodes().filter { node ->
                 val rect = Rect().also(node::getBoundsInScreen)
                 node.isVisibleToUser && hasLabel(node, label) &&
-                    strip.contains(rect.centerX(), rect.centerY()) && rect.width() >= 12
+                    strip.contains(rect) && rect.width() >= 12 && rect.height() >= 12
             }
             return candidates.firstOrNull { it.isClickable } ?: candidates.firstOrNull()
         }
         for (forward in listOf(true, false)) {
-            repeat(10) {
+            repeat(12) {
                 visible()?.let { node ->
-                    if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-                        SystemClock.sleep(220)
-                    } else {
-                        touch(node, label)
-                    }
+                    touch(node, label)
+                    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                    SystemClock.sleep(300)
                     return
                 }
-                val start = strip.left + strip.width() * 4 / 5
-                val end = strip.left + strip.width() / 5
-                val y = strip.centerY()
-                if (forward) shell("input swipe $start $y $end $y 260") else shell("input swipe $end $y $start $y 260")
-                SystemClock.sleep(180)
+                val start = if (forward) strip.right - 20 else strip.left + 20
+                val end = if (forward) strip.left + 20 else strip.right - 20
+                shell("input swipe $start ${strip.centerY()} $end ${strip.centerY()} 320")
+                SystemClock.sleep(350)
             }
         }
+        visible()?.let { node -> touch(node, label); return }
         error("Dock action unavailable: $label")
     }
 
@@ -491,7 +502,7 @@ class EditorNavigationTest {
         // can report success without delivering the click to the visible Material button.
         shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        SystemClock.sleep(120)
+        SystemClock.sleep(250)
     }
 
     private fun back() = shell("input keyevent KEYCODE_BACK")

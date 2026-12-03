@@ -2,6 +2,12 @@
 
 The native editor is a development checkpoint in [draft PR #1](https://github.com/basittv17-creat/Voting-Poster-Maker/pull/1). The authorized baseline is `d9852d82baf5a2f415aacec26137b5c2fa6df90a`. The existing Capacitor app and release workflow still build from `main`. Native code is in `native-android/`.
 
+## Play candidate preparation — 3 December 2026
+
+The native candidate is versionName **10.4** / versionCode **14** and retains the existing application ID, target API 36 and min API 24. Home now exposes an in-app Privacy Policy page, and the public HTML policy has been expanded to describe local photo/design storage, on-device processing, user-initiated exports/sharing and the current no-network/no-ads/no-analytics behavior. The dock UI test helper now uses real screen-coordinate touches rather than Accessibility ACTION_CLICK for Compose controls. CI checks 16 KB ZIP and 64-bit ELF alignment; the signed workflow also checks target API, package identity, version ordering, signing lineage and unexpected permissions.
+
+Play Console account/listing forms and the highest versionCode already used in Play Console cannot be read or completed from this repository. Complete the owner checklist in `PLAY_CONSOLE_KOTLIN_INTERNAL_TEST.md`; internal testing, real-device QA, full legacy parity and signed upgrade verification remain required before production or merge.
+
 | Phase | Current checkpoint |
 | --- | --- |
 | Audit and foundation | Source inventory and parity matrix recorded. Kotlin, Material 3 Compose, Room, DataStore and native rendering are in place. |

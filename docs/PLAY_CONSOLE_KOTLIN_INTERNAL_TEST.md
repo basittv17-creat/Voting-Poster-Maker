@@ -1,28 +1,60 @@
-# Play Console acceptance test before merging Kotlin into main
+# Native Kotlin release — Google Play Console checklist
 
-Owner-approved strategy: keep the existing `main` Capacitor app unchanged. Produce the **native Kotlin + Compose signed AAB** from `feature/native-kotlin-compose-rebuild`. Upload it as a **new Internal testing release** in the existing Voting Poster Maker Play Console app, not as a production rollout or a new Play app. If Play accepts the bundle, verify its generated Play-signed APK on an actual test install, then finish/verify parity, native release workflow, and only then merge the same validated source into `main`.
+Keep the existing `main` Capacitor release unchanged. Build the native Kotlin + Compose app from `feature/native-kotlin-compose-rebuild` and upload it first to the **Internal testing** track of the existing Voting Poster Maker Play Console app. Do not create a second Play listing or start a production rollout from this migration branch.
 
-## Verified technical baseline (26 November 2026)
-- Existing Android application ID: `com.awisogera.votingpostermaker`, same in original version 9/11 and Kotlin version 12.
-- Existing `main` release versionCode 11, versionName 10.1. Current Kotlin candidate versionCode 12, versionName 12.0. **Check the highest version code already uploaded to Play Console**, including all active/inactive tracks; select a new unused greater code if needed.
-- Original owner-selected launcher icon in `main` and Kotlin native source is the same Git blob `e4686325e1d2364e9bbc81c091e265bb674b4bfa`; the native launcher and roundIcon refer to the exact owner-selected `voting_poster_icon.webp` asset.
-- Historical version 9 signed AAB and new Kotlin signed AAB match **upload certificate** SHA-256 `F8:15:1D:63:05:F2:94:67:B2:EB:D4:F7:6F:DF:7F:B2:2E:22:92:D3:DB:A6:7C:1F:8A:DE:B5:DD:7D:C7:66:29`.
-- [Native signed candidate release check](https://github.com/basittv17-creat/Voting-Poster-Maker/actions/runs/45824452644) verified package identity, APK alignment and historical upload signer. This was an older snapshot; before upload **use only a signed candidate built from the exact intended source commit**, not a stale artifact.
-- Kotlin targetSdk 36, minSdk 24. Google Play currently requires target API 36 for new standard Android app updates submitted since August 31, 2026 (exceptions for other form factors).
+## Native release candidate baseline — 3 December 2026
 
-## Exact steps before uploading
-1. Check [PR #1](https://github.com/basittv17-creat/Voting-Poster-Maker/pull/1), current source commit, its native Build/Unit/Lint/Offline Android tests and signed-candidate job. Resolve all app-critical failures. Signed AAB artifacts are GitHub Actions ZIP downloads containing `bundle/release/app-release.aab`; corresponding Android testable APK is `apk/release/app-release.apk`.
-2. Confirm the **same Git commit SHA** for source/build evidence and release AAB. If a newer Kotlin feature or bug fix has landed, regenerate the signed AAB. Any subsequent Play upload after versionCode 12 has been consumed must use a higher versionCode (13 or above based on the real Play history).
-3. In Play Console open the **existing** Voting Poster Maker listing and `Test and release > Testing > Internal testing`. Create a new release and add the native `app-release.aab`. Do not upload a debug APK, old Capacitor AAB, or a ZIP file.
-4. Review validation messages: package-name mismatch, upload certificate mismatch, duplicate/insufficient versionCode, target API, ABI/device coverage, 16-KB page support, manifest permissions/privacy, Data safety and other Play policies. Fix causes in the **Kotlin branch** and regenerate a **new** higher-code signed AAB as necessary. Never falsify metadata to bypass validation.
-5. If uploaded/accepted, release to **internal testers only**. Test upgrades using the Play-distributed version on a trusted test device (or downloaded Play-signed APK), compare original poster/gallery data, functionality, offline flows, photo picker, Urdu text, exports and share. The repository upload-signing certificate can differ from Play's app-signing certificate.
-6. Only after legacy feature parity, requested features, Android matrix, latest signed source and real upgrade checks pass, switch the canonical native build to `main` and merge PR. Preserve old release history and do not retire Capacitor until the native-only main build is verified.
+- Application ID: `com.awisogera.votingpostermaker` (preserve this exact ID for an update to the existing listing).
+- Native app version: **10.4**, `versionCode 14`. This is the next code after the branch's previous 10.3 / 13 candidate.
+- Main Capacitor branch baseline: `versionCode 12`, `versionName 10.2`.
+- `compileSdk = 36`, `targetSdk = 36` (Android 16), `minSdk = 24`.
+- The signed candidate workflow verifies the AAB signature, APK signature, same upload certificate as the current main AAB and historical V9 reference, package ID, version increase, API target, least-privilege permissions, 16 KB APK ZIP alignment and 64-bit ELF segment alignment.
+- Upload certificate SHA-256: `F8:15:1D:63:05:F2:94:67:B2:EB:D4:F7:6F:DF:7F:B2:2E:22:92:D3:DB:A6:7C:1F:8A:DE:B5:DD:7D:C7:66:29`.
+- Privacy information is available inside the app from **Home → Privacy policy** and in the repository's `privacy-policy.html`.
 
-## Clarification
-Google Play does **not** require the new UI or every function to look identical to the prior app. For an update it chiefly checks the existing package identity, a higher unused versionCode, accepted signing and the current technical/policy conditions. Feature parity is this project's separate owner requirement, not evidence of Play acceptance.
+**Version-code caution:** the repository cannot inspect the private Play Console release history. Before upload, check every Play track (including draft, active and inactive releases) and confirm that 14 is unused and higher than every code already uploaded. If a higher code has been used, increment `versionCode` again, update the workflow guard, and build a fresh signed AAB.
 
-Official reference pages:
-- https://support.google.com/googleplay/android-developer/answer/9859350 (update requirements)
-- https://support.google.com/googleplay/android-developer/answer/9842756 (Play app signing; upload key vs distribution key)
-- https://support.google.com/googleplay/android-developer/answer/9859348 (testing tracks/release procedure)
-- https://developer.android.com/google/play/requirements/target-sdk (2026 API requirement)
+## Technical Play requirements
+
+1. **Android target API:** New mobile apps and app updates submitted since 31 August 2026 must target Android 16 / API 36 or higher. Native targets API 36 already. Do not lower it.
+2. **Android App Bundle and signing:** upload the signed `app-release.aab`, not the APK and not the downloaded ZIP. Keep the existing package ID and upload-key lineage. Play App Signing is separate from the upload certificate; do not rotate keys or replace the existing Play app-signing key.
+3. **16 KB page sizes:** keep the APK ZIP alignment check and the ELF LOAD-segment check for `arm64-v8a` and `x86_64` libraries in CI. Android's 16 KB guidance applies to native libraries included directly or through SDKs.
+4. **Permissions:** the native build uses the system Photo Picker/document picker and MediaStore. CI rejects unexpected Internet, broad storage/media, camera, microphone and location permissions. Do not add permissions unless a feature genuinely needs them and the privacy disclosures are updated.
+5. **Identity and release ordering:** keep `applicationId` unchanged and use a new, unused, higher `versionCode` for every upload. Confirm the final AAB was built from the exact commit you intend to test.
+6. **Compatibility:** test the AAB-generated Play APK on real devices and supported Android versions. Verify photo import/replacement, Urdu text, offline background removal, saved designs, gallery exports and sharing.
+
+## Play Console declarations and listing items
+
+These are account/listing settings; they cannot be completed by adding code to the APK. Complete them in Play Console and answer from the actual final build:
+
+- **Privacy policy URL:** provide a public, active, non-geofenced URL to the repository's `privacy-policy.html` (or publish the same page on a stable public site). The policy is also available inside the app. Keep the policy accurate if SDKs or data practices change.
+- **Data safety:** based on the current native implementation, photos and editable designs stay in app-private local storage, there is no app account, and the app has no Internet permission, ads or analytics. Review the final merged SDK/manifest inventory and answer every Data safety question accurately; user-initiated sharing sends the chosen poster to the recipient app.
+- **Ads declaration:** the native app currently contains no advertising SDK or ad placement. Declare this accurately.
+- **App access:** no sign-in or restricted account is required for review. If this changes, provide valid reviewer access instructions.
+- **Content rating:** complete the questionnaire accurately for a poster-design utility; do not guess or leave it incomplete.
+- **Target audience and content:** select the actual intended audience and complete any applicable child-safety, news, political-content or other app-content declarations accurately.
+- **Store listing:** provide the app title, short and full descriptions, high-resolution 512×512 listing icon, 1024×500 feature graphic, phone screenshots, category, support contact email and developer details. These listing assets and declarations are not generated by the AAB.
+- **App signing:** confirm the existing Play listing remains enrolled in Play App Signing and that the uploaded AAB is signed with its accepted upload key.
+- **Testing:** create an Internal testing release, add internal testers, review all Play validation messages, and test the Play-distributed APK before considering a wider rollout.
+
+## Upload procedure
+
+1. Open the existing Voting Poster Maker app in Play Console.
+2. Go to **Test and release → Testing → Internal testing** and create a new release.
+3. Download the AAB artifact from the latest successful **Native signed candidate** run for the exact source commit. Extract `bundle/release/app-release.aab` from the artifact ZIP.
+4. Upload only `app-release.aab`. Review Play's validation and policy messages; do not bypass or falsify any declaration.
+5. Release to internal testers only. Install through the Play testing link and verify the Play-generated APK, update path, app data and gallery behavior.
+6. Keep the migration PR in draft until full feature parity, manual device QA and signed upgrade verification pass. Only then consider merging the validated source into `main`.
+
+## Official references
+
+- [Target API requirements](https://support.google.com/googleplay/android-developer/answer/11926878)
+- [16 KB page-size guidance](https://developer.android.com/guide/practices/page-sizes)
+- [Play Console requirements](https://support.google.com/googleplay/android-developer/answer/10788890)
+- [User data and privacy policy requirements](https://support.google.com/googleplay/android-developer/answer/10144311)
+- [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
+- [Testing tracks](https://support.google.com/googleplay/android-developer/answer/9859348)
+
+## Release boundary
+
+A successful signed build and an accepted internal-testing upload do not prove production readiness. Keep the existing Capacitor app on `main` until the owner-approved parity matrix, manual QA, legacy-data behavior and Play-distributed signed upgrade are verified.

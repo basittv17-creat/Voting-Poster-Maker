@@ -125,6 +125,7 @@ private fun PosterApp(vm: EditorViewModel) {
                     Row {
                         TextButton(onClick = { screen = "settings" }) { Text("Settings") }
                         TextButton(onClick = { screen = "help" }) { Text("Help") }
+                        TextButton(onClick = { screen = "privacy" }) { Text("Privacy policy") }
                     }
                 }
                 "gallery" -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -163,6 +164,29 @@ private fun PosterApp(vm: EditorViewModel) {
                     Text("Editing a poster", style = MaterialTheme.typography.headlineMedium)
                     Text("Choose a template. Tap a photo slot to import a picture. Tap any visible unlocked object to edit it. Drag to move it, and use two fingers to resize or rotate it.")
                     Text("Changes are saved automatically in My Designs. Use Export to save or share an image.")
+                }
+                "privacy" -> Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Privacy Policy", style = MaterialTheme.typography.headlineMedium)
+                    Text("Last updated: December 3, 2026")
+                    Text("Offline operation", style = MaterialTheme.typography.titleMedium)
+                    Text("Voting Poster Maker is designed to work offline. The native app does not request the Android INTERNET permission and does not send personal information to the developer.")
+                    Text("Photos and saved designs", style = MaterialTheme.typography.titleMedium)
+                    Text("Photos are selected through Android's system Photo Picker or document picker. Selected files are copied into app-private storage, and editable designs are saved in a local database. These files stay on this device until app data is cleared or the app is uninstalled.")
+                    Text("On-device image processing", style = MaterialTheme.typography.titleMedium)
+                    Text("Background removal uses on-device image processing. Your selected photo is processed locally and is not uploaded by this app.")
+                    Text("Export and sharing", style = MaterialTheme.typography.titleMedium)
+                    Text("Posters are saved to your gallery only when you choose Save. If you choose Share, Android sends the selected poster to the app or recipient you choose. The recipient's privacy practices then apply.")
+                    Text("Data collection and advertising", style = MaterialTheme.typography.titleMedium)
+                    Text("This version has no account sign-in, advertising, analytics, or in-app purchases. The app does not collect or share personal or sensitive user data.")
+                    Text("Permissions", style = MaterialTheme.typography.titleMedium)
+                    Text("The app uses Android's Photo Picker, document picker, and MediaStore instead of broad photo, video, or storage permissions. It does not request camera, microphone, contacts, or location access.")
+                    Text("Children's privacy", style = MaterialTheme.typography.titleMedium)
+                    Text("The app does not knowingly collect personal information from children.")
+                    Text("Contact", style = MaterialTheme.typography.titleMedium)
+                    Text("For privacy questions, use the developer contact information shown on the Google Play listing.")
                 }
                 "editor" -> if (current != null) EditorScreen(current, vm) {
                     vm.cancelCutout()
