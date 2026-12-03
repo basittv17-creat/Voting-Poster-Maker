@@ -205,6 +205,8 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
     var showGrid by rememberSaveable(document.id) { mutableStateOf(false) }
     val selected = document.selected
     val photo = selected?.takeIf { it.kind == LayerKind.PHOTO && it.visible && !it.locked }
+    val toolStripScroll = rememberScrollState()
+    LaunchedEffect(photo?.id) { toolStripScroll.scrollTo(0) }
     val activePreview = preview?.takeIf { it.documentId == document.id && it.layerId == photo?.id }
     var refine by remember(document.id, photo?.id) { mutableStateOf(false) }
     var showOriginal by remember(activePreview?.image) { mutableStateOf(false) }
@@ -491,8 +493,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         .semantics { contentDescription = "Photo toolbar Back" },
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) { Text("Back", maxLines = 1) }
-                key(photo.id) {
-                    ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }) {
+                ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
                         Tool("Undo") { dismissPanel(); vm.undo() }
                         Tool("Redo") { dismissPanel(); vm.redo() }
                         Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
@@ -514,8 +515,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         Tool("Adjust") { openPanel("Adjust") }
                         Tool("Layer options") { openPanel("Selection") }
                     }
-                }
-            } else ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }) {
+            } else ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
                 document.layers.filter { it.slot != null }.forEach { photoLayer ->
                     Tool(photoLayer.slot ?: "Photo") {
                         vm.select(photoLayer.id)
@@ -549,8 +549,12 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
 }
 
 @Composable
-fun ToolRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+fun ToolRow(
+    modifier: Modifier = Modifier,
+    scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(modifier.fillMaxWidth().horizontalScroll(scrollState),
         horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 }
 
