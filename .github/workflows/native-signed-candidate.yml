@@ -98,7 +98,7 @@ jobs:
           sha256sum "$aab" "$apk"
       - name: Check main and v9 upload certificates, package identity, Play API target and 16 KB alignment
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           old_dir="$RUNNER_TEMP/vpm-old-v9-aab"
