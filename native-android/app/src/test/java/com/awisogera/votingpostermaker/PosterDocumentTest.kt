@@ -203,6 +203,24 @@ class PosterDocumentTest {
             plain.layers.filterNot { it.kind == LayerKind.FRAME && it.style in decorativeFramePresets.map { preset -> preset.style } })
     }
 
+    @Test fun twoAdditionalTagdaMuqablaFramesKeepBothEditablePortraits() {
+        assertTrue(decorativeFramePresets.any { it.title == "Tagda #2: Royal Clash" && it.style == "tagda_royal_clash" })
+        assertTrue(decorativeFramePresets.any { it.title == "Tagda #3: Neon Battle" && it.style == "tagda_neon_battle" })
+        val original = templates(PosterMode.VOTING).first().create(PosterMode.VOTING)
+        val a = original.layers.first { it.slot == "A" }
+        val b = original.layers.first { it.slot == "B" }
+        val populated = original.updateLayer(a.id) { it.copy(asset = "a-photo", cutout = "a-mask") }
+            .updateLayer(b.id) { it.copy(asset = "b-photo") }
+        val royal = populated.applyDecorativeFrame("tagda_royal_clash")
+        assertEquals("tagda_royal_clash", royal.layers.last { it.kind == LayerKind.FRAME }.style)
+        val neon = royal.applyDecorativeFrame("tagda_neon_battle")
+        assertEquals(1, neon.layers.count { it.kind == LayerKind.FRAME && it.style in decorativeFramePresets.map { item -> item.style } })
+        assertEquals("tagda_neon_battle", neon.layers.last { it.kind == LayerKind.FRAME }.style)
+        assertEquals("a-photo", neon.layers.first { it.id == a.id }.asset)
+        assertEquals("a-mask", neon.layers.first { it.id == a.id }.cutout)
+        assertEquals("b-photo", neon.layers.first { it.id == b.id }.asset)
+    }
+
     @Test fun modernBadgeStickerPackHasDistinctEditableLayers() {
         assertTrue(modernBadgeStickers.size >= 8)
         assertEquals(modernBadgeStickers.size, modernBadgeStickers.map { it.title }.distinct().size)
