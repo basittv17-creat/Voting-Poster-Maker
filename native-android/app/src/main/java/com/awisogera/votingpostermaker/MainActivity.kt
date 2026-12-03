@@ -482,15 +482,15 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         .semantics { contentDescription = "Photo toolbar Back" },
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) { Text("Back", maxLines = 1) }
+                Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
+                    dismissPanel()
+                    pick(photo.id)
+                }
+                if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
                 key(photo.id) {
                     ToolRow {
-                        Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
-                            dismissPanel()
-                            pick(photo.id)
-                        }
                         Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
                         Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
-                        if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
                         Tool("Backgrounds") { openPanel("Photo Background") }
                         Tool("Crop") { openPanel("Crop") }
                         Tool("Rotate") { openPanel(""); vm.layer(photo.id) { it.copy(rotation = (it.rotation + 90f) % 360f) } }
