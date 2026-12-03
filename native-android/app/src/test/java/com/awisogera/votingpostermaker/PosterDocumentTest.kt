@@ -171,6 +171,48 @@ class PosterDocumentTest {
     }
 
 
+    @Test fun modernTextPresetsAndLetterSpacingAreSerializable() {
+        assertEquals(6, modernTextPresets.size)
+        assertEquals(6, modernTextPresets.map { it.title }.distinct().size)
+        val original = PosterLayer(kind = LayerKind.TEXT, name = "Urdu", text = "پاکستان",
+            fontSize = 92f, letterSpacing = .12f)
+        val styled = modernTextPresets.first { it.title == "Silver Chrome" }.applyTo(original)
+        assertEquals(original.id, styled.id)
+        assertEquals(original.text, styled.text)
+        assertEquals(.015f, styled.letterSpacing, 0f)
+        assertEquals(styled, Json.decodeFromString<PosterLayer>(Json.encodeToString(styled)))
+    }
+
+    @Test fun modernFramesReplaceEachOtherWithoutChangingPhotoAssetsOrLegacyGeometry() {
+        val original = templates(PosterMode.VOTING).first().create(PosterMode.VOTING)
+        val a = original.layers.first { it.slot == "A" }
+        val b = original.layers.first { it.slot == "B" }
+        val populated = original.updateLayer(a.id) { it.copy(asset = "a.png", cutout = "a-mask.png") }
+            .updateLayer(b.id) { it.copy(asset = "b.png") }
+        val gold = populated.applyDecorativeFrame("royal_gold")
+        assertEquals(1, gold.layers.count { it.kind == LayerKind.FRAME && it.style == "royal_gold" })
+        assertEquals("a.png", gold.layers.first { it.id == a.id }.asset)
+        assertEquals("a-mask.png", gold.layers.first { it.id == a.id }.cutout)
+        assertEquals("b.png", gold.layers.first { it.id == b.id }.asset)
+        val cyan = gold.applyDecorativeFrame("neon_cyan")
+        assertEquals(1, cyan.layers.count { it.kind == LayerKind.FRAME && it.style in decorativeFramePresets.map { preset -> preset.style } })
+        assertEquals("neon_cyan", cyan.layers.last().style)
+        val plain = cyan.removeDecorativeFrame()
+        assertTrue(plain.layers.none { it.kind == LayerKind.FRAME && it.style in decorativeFramePresets.map { preset -> preset.style } })
+        assertEquals(gold.layers.filterNot { it.kind == LayerKind.FRAME && it.style == "royal_gold" },
+            plain.layers.filterNot { it.kind == LayerKind.FRAME && it.style in decorativeFramePresets.map { preset -> preset.style } })
+    }
+
+    @Test fun modernBadgeStickerPackHasDistinctEditableLayers() {
+        assertTrue(modernBadgeStickers.size >= 8)
+        assertEquals(modernBadgeStickers.size, modernBadgeStickers.map { it.title }.distinct().size)
+        val sticker = modernBadgeStickers.first().create()
+        assertEquals(LayerKind.STICKER, sticker.kind)
+        assertEquals("badge", sticker.style)
+        assertTrue(sticker.text.isNotBlank())
+        assertTrue(sticker.backdrop.top != sticker.backdrop.bottom)
+    }
+
     @Test fun stickerAndEmojiKeepSeparateLegacyPlacementAndSize() {
         val sticker = legacyGlyph("⭐", sticker = true)
         val emoji = legacyGlyph("😀", sticker = false)
