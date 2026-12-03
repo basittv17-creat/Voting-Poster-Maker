@@ -86,7 +86,16 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
                 Tool(preset.title) { update(preset::applyTo) }
             }
         }
+        Text("Modern text styles")
+        ToolRow {
+            modernTextPresets.forEach { preset ->
+                Tool(preset.title) { update(preset::applyTo) }
+            }
+        }
         if (layer.kind == LayerKind.TEXT) {
+            Adjustment("Letter spacing", layer.letterSpacing, -.08f..0.20f) { value ->
+                update { it.copy(letterSpacing = value) }
+            }
             Text("Text background")
             BackgroundTools { backdrop -> update { it.copy(backdrop = backdrop) } }
             Text("Original text background styles")
@@ -179,7 +188,10 @@ fun LayersPanel(document: PosterDocument, vm: EditorViewModel, select: () -> Uni
 }
 
 private val stickers = listOf("⭐","❤️","🔥","👍","🎉","🏆","✨","🌹","💯","👑","🎈","☀️","🍼","🍼💧","🤱")
-private val emoji = listOf("😀","😂","😍","😎","🥰","😢","😡","🤍","❤️","💙","💚","💛","🤣","😇")
+private val emoji = listOf(
+    "😀","😂","😍","😎","🥰","😢","😡","🤍","❤️","💙","💚","💛","🤣","😇",
+    "🗳️","📣","🏅","🥇","🎯","⚡","💫","🌟","🎖️","🤝","🙌","💪","👏","🇵🇰","📢","🎊",
+)
 
 @Composable
 fun ElementTools(vm: EditorViewModel) {
@@ -191,6 +203,10 @@ fun ElementTools(vm: EditorViewModel) {
     }
     Text("Stickers")
     GlyphTools(vm, stickers, sticker = true)
+    Text("Campaign badge stickers")
+    ToolRow {
+        modernBadgeStickers.forEach { preset -> Tool(preset.title) { vm.add(preset.create()) } }
+    }
     Text("Emoji")
     GlyphTools(vm, emoji, sticker = false)
     ToolRow {
