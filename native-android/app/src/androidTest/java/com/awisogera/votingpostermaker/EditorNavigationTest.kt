@@ -172,7 +172,7 @@ class EditorNavigationTest {
                 capture("mask-refinement.png")
                 tapInPanel("Done")
                 awaitText("Preview background removal")
-                tap("Apply")
+                tapInPanel("Apply")
                 val applied = persisted(store, fixture.id) { it.layers.first { layer -> layer.id == slot.id }.cutout != null }
                 val appliedSlot = applied.layers.first { it.id == slot.id }
                 refined = appliedSlot.cutout
@@ -244,7 +244,7 @@ class EditorNavigationTest {
                                         }
                                     }
                                     tapDock(requireNotNull(slot.slot))
-                                } else tap("Replace photo")
+                                } else tapDock("Replace photo")
                                 val thumbnail = awaitNode("System Photo Picker photo") { node ->
                                     node.packageName?.toString()?.let { pkg ->
                                         pkg.contains("providers.media") || pkg.contains("photopicker")

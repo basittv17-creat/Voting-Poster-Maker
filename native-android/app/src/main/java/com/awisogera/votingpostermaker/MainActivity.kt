@@ -513,24 +513,24 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 // bounded scroll viewport so Back never disappears off-screen.
                 TextButton(
                     onClick = ::editorBack,
-                    modifier = Modifier.width(72.dp).heightIn(min = 48.dp)
+                    modifier = Modifier.width(48.dp).heightIn(min = 48.dp)
                         .semantics { contentDescription = "Photo toolbar Back" },
-                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp),
                 ) { Text("Back", maxLines = 1) }
                 if (photo.asset != null) {
                     OutlinedButton(
                         onClick = { openPanel("Remove BG") },
-                        modifier = Modifier.width(96.dp).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp),
-                    ) { Text("Remove BG", maxLines = 1) }
+                        modifier = Modifier.width(88.dp).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 2.dp),
+                    ) { Text("Remove BG", maxLines = 1, style = MaterialTheme.typography.labelSmall) }
                 }
                 ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
+                        Tool("Undo") { dismissPanel(); vm.undo() }
+                        Tool("Redo") { dismissPanel(); vm.redo() }
                         Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
                             dismissPanel()
                             pick(photo.id)
                         }
-                        Tool("Undo") { dismissPanel(); vm.undo() }
-                        Tool("Redo") { dismissPanel(); vm.redo() }
                         Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
                         Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
                         Tool("Backgrounds") { openPanel("Photo Background") }
