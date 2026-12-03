@@ -72,6 +72,96 @@ internal val legacyTextFonts: List<Pair<String, String>> = listOf(
     "Comic Sans MS" to "casual",
 )
 
+internal data class ModernTextPreset(
+    val title: String,
+    val background: Backdrop,
+    val fill: Long,
+    val accent: Long,
+    val outline: Long,
+    val glow: Long,
+    val font: String,
+) {
+    fun applyTo(layer: PosterLayer): PosterLayer = layer.copy(
+        backdrop = background,
+        color = fill,
+        accent = accent,
+        strokeColor = outline,
+        stroke = (layer.fontSize * .075f).coerceIn(3f, 16f),
+        shadow = 12f,
+        shadowColor = glow,
+        font = font,
+        fontAsset = null,
+        bold = true,
+        letterSpacing = .015f,
+    )
+}
+
+internal val modernTextPresets = listOf(
+    ModernTextPreset("Silver Chrome", Backdrop(0xff101820, 0xff46515d), 0xfff5f7fa, 0xffb9c8d6, 0xff1a2632, 0xffe0f4ff, "sans-serif-black"),
+    ModernTextPreset("Rose Gold", Backdrop(0xff2c0f20, 0xffa75b60), 0xfffff0d8, 0xfff3b6a2, 0xff5a1f2a, 0xffffc8a8, "serif"),
+    ModernTextPreset("Sapphire", Backdrop(0xff051c42, 0xff1165c0), 0xffe8f5ff, 0xff55d6ff, 0xff06244c, 0xff5cc8ff, "sans-serif-black"),
+    ModernTextPreset("Emerald Glow", Backdrop(0xff032f28, 0xff0c8b64), 0xfff0fff4, 0xff6bffb1, 0xff034c37, 0xff5bffb2, "sans-serif-black"),
+    ModernTextPreset("Violet Luxe", Backdrop(0xff170b35, 0xff6d35a5), 0xfff5eaff, 0xffd2a8ff, 0xff31105b, 0xffe1aaff, "serif"),
+    ModernTextPreset("Crimson Fire", Backdrop(0xff3a0813, 0xffc52c3f), 0xfffff0e8, 0xffffa078, 0xff590c19, 0xffff7048, "sans-serif-condensed"),
+)
+
+internal data class DecorativeFramePreset(
+    val title: String,
+    val style: String,
+    val primary: Long,
+    val secondary: Long,
+)
+
+internal val decorativeFramePresets = listOf(
+    DecorativeFramePreset("Royal Gold", "royal_gold", 0xffffd777, 0xff7b4b12),
+    DecorativeFramePreset("Neon Cyan", "neon_cyan", 0xff58edff, 0xff233c9a),
+    DecorativeFramePreset("Emerald", "emerald", 0xffa8f0c6, 0xff0e6046),
+    DecorativeFramePreset("Royal Violet", "royal_violet", 0xffd1b2ff, 0xff452080),
+    DecorativeFramePreset("Crimson", "crimson", 0xffffa1ad, 0xff71152d),
+    DecorativeFramePreset("Silver", "silver", 0xffeef4ff, 0xff4d5c70),
+)
+
+internal data class BadgeStickerPreset(
+    val title: String,
+    val background: Backdrop,
+    val fill: Long,
+    val accent: Long,
+    val outline: Long,
+    val glow: Long,
+) {
+    fun create(): PosterLayer = PosterLayer(
+        kind = LayerKind.STICKER,
+        name = title,
+        text = title,
+        x = 600f,
+        y = 330f,
+        width = if (title.length > 12) 560f else 460f,
+        height = 170f,
+        style = "badge",
+        backdrop = background,
+        color = fill,
+        accent = accent,
+        stroke = 5f,
+        strokeColor = outline,
+        shadow = 12f,
+        shadowColor = glow,
+        fontSize = 56f,
+        bold = true,
+        letterSpacing = .02f,
+    )
+}
+
+internal val modernBadgeStickers = listOf(
+    BadgeStickerPreset("VOTE NOW", Backdrop(0xff092b54, 0xff176bc5), 0xffffffff, 0xffa5f3fc, 0xffffd166, 0xff38bdf8),
+    BadgeStickerPreset("TEAM A", Backdrop(0xff521019, 0xffc43b4b), 0xffffffff, 0xffffc2c8, 0xffffe0a3, 0xffff5268),
+    BadgeStickerPreset("TEAM B", Backdrop(0xff102b61, 0xff2676cf), 0xffffffff, 0xffa5ddff, 0xffffd166, 0xff52a8ff),
+    BadgeStickerPreset("WINNER", Backdrop(0xff54320a, 0xffd39b2d), 0xfffff8df, 0xffffe28a, 0xff6a3f0a, 0xffffc84a),
+    BadgeStickerPreset("SUPPORT", Backdrop(0xff064c42, 0xff0f9a72), 0xffffffff, 0xffa7f3d0, 0xffd1fae5, 0xff34d399),
+    BadgeStickerPreset("LEADER", Backdrop(0xff27134f, 0xff7542b5), 0xffffffff, 0xffe9d5ff, 0xfff5d0fe, 0xffc084fc),
+    BadgeStickerPreset("PEOPLE'S CHOICE", Backdrop(0xff282d3b, 0xff697386), 0xffffffff, 0xffffe0a3, 0xfff8fafc, 0xff94a3b8),
+    BadgeStickerPreset("TOP CANDIDATE", Backdrop(0xff40152a, 0xffa52c5d), 0xffffffff, 0xffffc5df, 0xffffe4a8, 0xfffb7185),
+)
+
 /** The dedicated fifteen text-color swatches from main's Text Color toolbar. */
 internal val legacyTextColors: List<Long> = listOf(
     0xffffffff, 0xff000000, 0xffef4444, 0xfff97316, 0xfffacc15,
