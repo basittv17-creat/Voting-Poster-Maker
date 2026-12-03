@@ -62,7 +62,7 @@ A successful signed build and an accepted internal-testing upload do not prove p
 
 ## Latest typography-enhanced native candidate — December 3, 2026
 
-Use **versionName 10.6 / versionCode 16** for the next Internal testing upload. This supersedes the earlier 10.5 / 15 candidate described in the historical baseline above. Confirm that code 16 has not already been used in any Play Console track before uploading.
+Use **versionName 10.7 / versionCode 17** for the next Internal testing upload. This supersedes the earlier 10.6 / 16 candidate described in the historical baseline above. Confirm that code 17 has not already been used in any Play Console track before uploading.
 
 The native text editor now adds independently adjustable text-box width and height, Unicode-safe 800-character entry/counting, strikethrough, and a one-tap typography reset that preserves the user's text and layer placement. Existing Auto/LTR/RTL direction, horizontal and vertical alignment, case transforms, Android-native typefaces, imported fonts, auto-fit, text padding/roundness, gradient/custom ARGB colors and shadow offsets remain in place. New regression coverage exercises saved-format compatibility, mixed Urdu/English text, top/bottom alignment, auto-fit, and deletion cleanup for shared assets.
 

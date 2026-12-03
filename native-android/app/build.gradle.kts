@@ -22,8 +22,8 @@ android {
         applicationId = "com.awisogera.votingpostermaker"
         minSdk = 24
         targetSdk = 36
-        versionCode = 16
-        versionName = "10.6"
+        versionCode = 17
+        versionName = "10.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     if (releaseSigningProperties != null && releaseSigningFile != null) {
