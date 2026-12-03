@@ -37,8 +37,13 @@ fun BackgroundTools(apply: (Backdrop) -> Unit) {
 private fun Swatches(colors: List<Long> = swatches, apply: (Long) -> Unit) = ToolRow {
     colors.forEach { color ->
         val hex = color.toString(16).takeLast(6).uppercase()
+        val red = ((color shr 16) and 0xff).toFloat() / 255f
+        val green = ((color shr 8) and 0xff).toFloat() / 255f
+        val blue = (color and 0xff).toFloat() / 255f
+        val luminance = .2126f * red + .7152f * green + .0722f * blue
+        val foreground = if (luminance < .45f) Color.White else Color.Black
         Button(onClick = { apply(color) }, colors = ButtonDefaults.buttonColors(
-            containerColor = Color(color), contentColor = if (color == 0xff111827 || color == 0xff222222) Color.White else Color.Black,
+            containerColor = Color(color), contentColor = foreground,
         ), contentPadding = PaddingValues(horizontal = 12.dp)) { Text("#$hex") }
     }
 }
@@ -122,12 +127,10 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
         }
         Text(if (layer.fontAsset == null) "Legacy-compatible fonts" else "Imported font active")
         ToolRow {
+            // These older labels map to a smaller set of Android families; keep them as
+            // one-tap compatibility aliases instead of showing several chips as selected.
             legacyTextFonts.forEach { (title, font) ->
-                FilterChip(
-                    selected = layer.fontAsset == null && layer.font == font,
-                    onClick = { update { it.copy(font = font, fontAsset = null) } },
-                    label = { Text(title) },
-                )
+                Tool(title) { update { it.copy(font = font, fontAsset = null) } }
             }
             Tool("Import font") { pick("font:${layer.id}") }
             if (layer.fontAsset != null) Tool("Use system font") {
