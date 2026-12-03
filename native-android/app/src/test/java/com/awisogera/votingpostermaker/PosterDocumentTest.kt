@@ -243,4 +243,16 @@ class PosterDocumentTest {
         assertTrue(legacyGlyph("🍼💧", sticker = true).width > sticker.width)
     }
 
+
+    @Test fun removingOrReplacingASelectedFrameClearsTheDanglingSelection() {
+        val original = templates(PosterMode.VOTING).first().create(PosterMode.VOTING)
+        val legacy = original.switchVotingFrame("green_gold")
+        val legacyFrame = legacy.layers.first { it.kind == LayerKind.FRAME }
+        assertNull(legacy.copy(selectedId = legacyFrame.id).switchVotingFrame(null).selectedId)
+
+        val modern = original.applyDecorativeFrame("royal_gold")
+        val modernFrame = modern.layers.first { it.kind == LayerKind.FRAME }
+        assertNull(modern.copy(selectedId = modernFrame.id).removeDecorativeFrame().selectedId)
+        assertNull(modern.copy(selectedId = modernFrame.id).applyDecorativeFrame("neon_cyan").selectedId)
+    }
 }

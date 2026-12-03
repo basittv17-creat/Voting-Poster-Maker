@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -36,14 +39,38 @@ internal fun MaskRefinementPanel(preview: CutoutPreview, vm: EditorViewModel, cl
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    DisposableEffect(brush) {
+        val ownedBrush = brush
+        onDispose { ownedBrush?.release() }
+    }
+
     LaunchedEffect(preview) {
         try {
-            brush = withContext(Dispatchers.IO) {
+            val loaded = withContext(NonCancellable + Dispatchers.IO) {
                 val original = requireNotNull(vm.renderer.load(preview.original, 1536))
-                val cutout = requireNotNull(vm.renderer.load(preview.image, 1536))
-                val edited = requireNotNull(cutout.copy(Bitmap.Config.ARGB_8888, true))
-                cutout.recycle()
-                MaskBrush(original, edited)
+                var cutout: Bitmap? = null
+                var edited: Bitmap? = null
+                var retained = false
+                try {
+                    cutout = requireNotNull(vm.renderer.load(preview.image, 1536))
+                    edited = requireNotNull(cutout.copy(Bitmap.Config.ARGB_8888, true))
+                    cutout.recycle()
+                    cutout = null
+                    MaskBrush(original, edited).also { retained = true }
+                } finally {
+                    cutout?.let { if (!it.isRecycled) it.recycle() }
+                    if (!retained) {
+                        if (!original.isRecycled) original.recycle()
+                        edited?.let { if (!it.isRecycled) it.recycle() }
+                    }
+                }
+            }
+            try {
+                currentCoroutineContext().ensureActive()
+                brush = loaded
+            } catch (cancelled: CancellationException) {
+                loaded.release()
+                throw cancelled
             }
         } catch (failure: CancellationException) {
             throw failure

@@ -427,6 +427,11 @@ class EditorNavigationTest {
     }
 
     private fun tapDock(label: String) {
+        if (label == "Undo" || label == "Redo") {
+            nodes().firstOrNull {
+                it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar $label"
+            }?.let { touch(it, label); return }
+        }
         // The editor dock is horizontally scrollable. Scroll until the whole button is
         // visible, then use a real screen-coordinate touch. ACTION_CLICK can report success
         // for a Compose node without delivering the click to its Material button.

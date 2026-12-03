@@ -134,7 +134,11 @@ data class PosterDocument(
                 style = style, width = 1200f, height = 900f, locked = true))
             else -> emptyList()
         }
-        return copy(layers = slots + divider + frame + other)
+        val nextLayers = slots + divider + frame + other
+        return copy(
+            layers = nextLayers,
+            selectedId = selectedId?.takeIf { id -> nextLayers.any { it.id == id } },
+        )
     }
 
     /** Apply one of the additional vector-drawn frames without replacing photos or artwork. */
@@ -155,14 +159,22 @@ data class PosterDocument(
             style = preset.style,
             locked = true,
         )
-        return plain.copy(layers = kept + frame)
+        val nextLayers = kept + frame
+        return plain.copy(
+            layers = nextLayers,
+            selectedId = plain.selectedId?.takeIf { id -> nextLayers.any { it.id == id } },
+        )
     }
 
-    fun removeDecorativeFrame(): PosterDocument = copy(
-        layers = layers.filterNot { layer ->
+    fun removeDecorativeFrame(): PosterDocument {
+        val nextLayers = layers.filterNot { layer ->
             layer.kind == LayerKind.FRAME && decorativeFramePresets.any { it.style == layer.style }
         }
-    )
+        return copy(
+            layers = nextLayers,
+            selectedId = selectedId?.takeIf { id -> nextLayers.any { it.id == id } },
+        )
+    }
 
     /** Mirrors the original A/B Reset action: re-centre the photo in its slot,
      *  while keeping the imported original, cutout and backdrop intact.

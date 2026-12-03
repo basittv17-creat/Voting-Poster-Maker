@@ -141,28 +141,80 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun import(uri: Uri, target: String, documentId: String) = viewModelScope.launch {
+        var importedAsset: String? = null
+        var retained = false
         try {
             val asset = store.import(uri)
+            importedAsset = asset
             val valid = withContext(Dispatchers.IO) {
-                if (target.startsWith("font:")) runCatching { Typeface.createFromFile(store.asset(asset)) }.isSuccess
-                else renderer.load(asset, 256)?.let { it.recycle(); true } ?: false
+                if (target.startsWith("font:")) {
+                    runCatching { Typeface.createFromFile(store.asset(asset)) }.isSuccess
+                } else {
+                    renderer.load(asset, 256)?.let { bitmap ->
+                        bitmap.recycle()
+                        true
+                    } ?: false
+                }
             }
-            if (!valid || _document.value?.id != documentId) {
-                withContext(Dispatchers.IO) { store.asset(asset).delete() }
-                if (!valid) notice.value = "Choose a supported image or font file."
+            if (!valid) {
+                notice.value = "Choose a supported image or font file."
                 return@launch
             }
-            when {
-                target == "global" -> edit { it.copy(background = Backdrop(image = asset)) }
-                target == "new" -> add(PosterLayer(kind = LayerKind.PHOTO, name = "Imported image", asset = asset))
-                target.startsWith("background:") -> layer(target.substringAfter(':')) { it.copy(backdrop = Backdrop(image = asset)) }
-                target.startsWith("font:") -> layer(target.substringAfter(':')) { it.copy(fontAsset = asset) }
-                else -> edit { it.updateLayer(target) { photo -> photo.copy(asset = asset, cutout = null) }.copy(selectedId = target) }
+
+            val current = _document.value
+            if (current?.id != documentId) return@launch
+            val next = when {
+                target == "global" -> current.copy(background = Backdrop(image = asset))
+                target == "new" -> {
+                    val layer = PosterLayer(kind = LayerKind.PHOTO, name = "Imported image", asset = asset)
+                    current.copy(layers = current.layers + layer, selectedId = layer.id)
+                }
+                target.startsWith("background:") -> {
+                    val id = target.substringAfter(':')
+                    val photo = current.layers.firstOrNull {
+                        it.id == id && it.kind == LayerKind.PHOTO && !it.locked
+                    }
+                    if (photo == null) {
+                        notice.value = "Select an unlocked photo before importing a background."
+                        return@launch
+                    }
+                    current.updateLayer(id) { it.copy(backdrop = Backdrop(image = asset)) }
+                }
+                target.startsWith("font:") -> {
+                    val id = target.substringAfter(':')
+                    val textLayer = current.layers.firstOrNull {
+                        it.id == id && it.kind in listOf(LayerKind.TEXT, LayerKind.VS) && !it.locked
+                    }
+                    if (textLayer == null) {
+                        notice.value = "Select an unlocked text layer before importing a font."
+                        return@launch
+                    }
+                    current.updateLayer(id) { it.copy(fontAsset = asset) }
+                }
+                else -> {
+                    val photo = current.layers.firstOrNull {
+                        it.id == target && it.kind == LayerKind.PHOTO && !it.locked
+                    }
+                    if (photo == null) {
+                        notice.value = "The selected photo slot is no longer available."
+                        return@launch
+                    }
+                    current.updateLayer(target) { it.copy(asset = asset, cutout = null) }
+                        .copy(selectedId = target)
+                }
             }
+            edit { latest -> if (latest.id == documentId) next else latest }
+            retained = true
         } catch (e: CancellationException) {
             throw e
+        } catch (_: OutOfMemoryError) {
+            notice.value = "This device does not have enough memory to import that file."
         } catch (e: Exception) {
             notice.value = e.message ?: "Import failed."
+        } finally {
+            if (!retained) importedAsset?.let { key ->
+                withContext(NonCancellable + Dispatchers.IO) { store.asset(key).delete() }
+            }
         }
     }
 

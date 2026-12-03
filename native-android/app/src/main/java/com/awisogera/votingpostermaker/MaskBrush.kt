@@ -67,6 +67,17 @@ internal class MaskBrush(private val original: Bitmap, val edited: Bitmap) {
         to.addLast(tiles)
     }
 
+    fun release() {
+        strokeTiles = null
+        undo.clear()
+        redo.clear()
+        historyBytes = 0
+        pixels = IntArray(0)
+        source = IntArray(0)
+        if (edited !== original && !edited.isRecycled) edited.recycle()
+        if (!original.isRecycled) original.recycle()
+    }
+
     fun undoStroke() = swap(undo, redo)
     fun redoStroke() = swap(redo, undo)
 

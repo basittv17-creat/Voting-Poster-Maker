@@ -53,7 +53,10 @@ class ProjectStore(private val context: Context) {
     }
 
     fun read(poster: SavedPoster): PosterDocument = json.decodeFromString(poster.data)
-    fun asset(key: String): File = File(assets, key)
+    fun asset(key: String): File {
+        require(key.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "Invalid poster asset key." }
+        return File(assets, key)
+    }
     fun newAsset(): File = asset(UUID.randomUUID().toString())
 
     suspend fun import(uri: Uri): String = withContext(Dispatchers.IO) {

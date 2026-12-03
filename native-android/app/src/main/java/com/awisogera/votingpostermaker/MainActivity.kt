@@ -269,7 +269,8 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 vm.notice.value = "Poster saved."
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { vm.notice.value = "Could not save the poster." }
-        }
+            finally { file.delete() }
+        } else file?.delete()
     }
     fun pick(target: String) {
         pickTarget = target
@@ -281,14 +282,24 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
     fun export(share: Boolean, preferredPackage: String? = null) {
         if (exporting) return
         exporting = true
+        val exportFormat = format
+        val exportEdge = edge
         scope.launch {
+            var output: File? = null
+            var keepForShare = false
+            var keepForPicker = false
             try {
-                val file = vm.exporter.render(document, if (edge == 0) maxOf(document.width, document.height) else edge, format)
+                val file = vm.exporter.render(
+                    document,
+                    if (exportEdge == 0) maxOf(document.width, document.height) else exportEdge,
+                    exportFormat,
+                )
+                output = file
                 when {
                     share -> {
                         val uri = vm.exporter.shareUri(file)
                         val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = format.mime
+                            type = exportFormat.mime
                             putExtra(Intent.EXTRA_STREAM, uri)
                             clipData = ClipData.newUri(context.contentResolver, file.name, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -312,27 +323,34 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                                 }
                             }
                         }
+                        keepForShare = true
                     }
                     Build.VERSION.SDK_INT >= 29 -> {
-                        vm.exporter.saveToGallery(file, format)
+                        vm.exporter.saveToGallery(file, exportFormat)
                         vm.notice.value = "Poster saved to gallery."
+                        file.delete()
+                        output = null
                     }
                     else -> {
                         pendingExport = file.path
                         savePicker.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
-                            type = format.mime
+                            type = exportFormat.mime
                             putExtra(Intent.EXTRA_TITLE, file.name)
                         })
+                        keepForPicker = true
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: OutOfMemoryError) {
                 vm.notice.value = "Try exporting at a smaller resolution."
+                pendingExport = null
             } catch (e: Exception) {
                 vm.notice.value = e.message ?: "Could not export the poster."
+                pendingExport = null
             } finally {
+                if (!keepForShare && !keepForPicker) output?.delete()
                 exporting = false
             }
         }
@@ -517,16 +535,16 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         .semantics { contentDescription = "Photo toolbar Back" },
                     contentPadding = PaddingValues(horizontal = 2.dp),
                 ) { Text("Back", maxLines = 1) }
-                if (photo.asset != null) {
-                    OutlinedButton(
-                        onClick = { openPanel("Remove BG") },
-                        modifier = Modifier.width(88.dp).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp),
-                    ) { Text("Remove BG", maxLines = 1, style = MaterialTheme.typography.labelSmall) }
-                }
+                IconButton(
+                    onClick = { dismissPanel(); vm.undo() },
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Photo toolbar Undo" },
+                ) { Text("↶", style = MaterialTheme.typography.titleLarge) }
+                IconButton(
+                    onClick = { dismissPanel(); vm.redo() },
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Photo toolbar Redo" },
+                ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
                 ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
-                        Tool("Undo") { dismissPanel(); vm.undo() }
-                        Tool("Redo") { dismissPanel(); vm.redo() }
+                        if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
                         Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
                             dismissPanel()
                             pick(photo.id)

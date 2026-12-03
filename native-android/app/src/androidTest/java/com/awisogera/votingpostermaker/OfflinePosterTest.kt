@@ -213,6 +213,62 @@ class OfflinePosterTest {
         }
     }
 
+    @Test
+    fun squareCanvasExportDoesNotStretchCircularArtwork() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val renderer = PosterRenderer(context, ProjectStore(context))
+        val exporter = PosterExport(context, renderer)
+        val circle = PosterLayer(
+            kind = LayerKind.SHAPE,
+            name = "Circle",
+            x = 600f,
+            y = 450f,
+            width = 300f,
+            height = 300f,
+            style = "Circle",
+            color = 0xffff0000,
+        )
+        val document = PosterDocument(
+            PosterMode.SINGLE,
+            width = 1200,
+            height = 1200,
+            background = Backdrop(),
+            layers = listOf(circle),
+        )
+        val file = exporter.render(document, 1200, ExportFormat.PNG)
+        try {
+            val bitmap = requireNotNull(BitmapFactory.decodeFile(file.path))
+            try {
+                assertEquals(1200, bitmap.width)
+                assertEquals(1200, bitmap.height)
+                assertEquals(android.graphics.Color.RED, bitmap.getPixel(600, 600))
+                var minX = bitmap.width
+                var maxX = -1
+                var minY = bitmap.height
+                var maxY = -1
+                for (y in 0 until bitmap.height) {
+                    for (x in 0 until bitmap.width) {
+                        val pixel = bitmap.getPixel(x, y)
+                        if (pixel ushr 24 > 220 && android.graphics.Color.red(pixel) > 220 &&
+                            android.graphics.Color.green(pixel) < 40 && android.graphics.Color.blue(pixel) < 40
+                        ) {
+                            minX = minOf(minX, x); maxX = maxOf(maxX, x)
+                            minY = minOf(minY, y); maxY = maxOf(maxY, y)
+                        }
+                    }
+                }
+                val shapeWidth = maxX - minX + 1
+                val shapeHeight = maxY - minY + 1
+                assertTrue("Circle width should remain about 300 px: $shapeWidth", shapeWidth in 298..302)
+                assertTrue("Circle height should remain about 300 px: $shapeHeight", shapeHeight in 298..302)
+            } finally {
+                bitmap.recycle()
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
     private fun assertMask(bitmap: Bitmap) {
         try {
             val pixels = IntArray(bitmap.width * bitmap.height)

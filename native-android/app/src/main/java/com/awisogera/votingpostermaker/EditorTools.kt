@@ -126,10 +126,13 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
     Adjustment("Shadow", layer.shadow, 0f..22f) { value -> update { it.copy(shadow = value) } }
     ToolRow {
         Tool("Reset transform") {
-            update {
-                val center = when (it.slot) { "A" -> 310f; "B" -> 890f; else -> 600f }
-                it.copy(x = center, y = 430f, rotation = 0f, scale = 1f, cropZoom = 1f,
-                    cropX = 0f, cropY = 0f, flipX = false, flipY = false)
+            if (layer.kind == LayerKind.PHOTO) {
+                vm.edit { it.resetPhotoToSlot(layer.id) }
+            } else {
+                update {
+                    it.copy(x = 600f, y = 450f, rotation = 0f, scale = 1f, cropZoom = 1f,
+                        cropX = 0f, cropY = 0f, flipX = false, flipY = false)
+                }
             }
         }
         Tool("Duplicate") { vm.add(layer.duplicate()) }

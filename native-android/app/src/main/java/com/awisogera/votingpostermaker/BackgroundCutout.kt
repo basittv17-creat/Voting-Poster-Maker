@@ -10,14 +10,20 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class BackgroundCutout(private val store: ProjectStore, private val renderer: PosterRenderer) {
     suspend fun create(key: String): String = withContext(Dispatchers.Default) {
         val source = requireNotNull(renderer.load(key, 1536)) { "This photo could not be decoded." }
-        val client = Segmentation.getClient(SelfieSegmenterOptions.Builder()
-            .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE).build())
-        val target = store.newAsset()
+        var closeClient: (() -> Unit)? = null
+        var target: File? = null
         try {
+            val client = Segmentation.getClient(SelfieSegmenterOptions.Builder()
+                .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE).build())
+            closeClient = client::close
+            val outputFile = store.newAsset()
+            target = outputFile
+
             // The SDK continues processing its input until the task completes.
             val mask = withContext(NonCancellable) {
                 client.process(InputImage.fromBitmap(source, 0)).await()
@@ -43,18 +49,21 @@ class BackgroundCutout(private val store: ProjectStore, private val renderer: Po
                 }
                 require(foreground) { "No clear person was detected in this photo." }
                 withContext(Dispatchers.IO) {
-                    target.outputStream().use { check(output.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                    outputFile.outputStream().use { check(output.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 }
             } finally {
                 output.recycle()
             }
-            target.name
+            outputFile.name
         } catch (failure: Throwable) {
-            target.delete()
+            target?.delete()
             throw failure
         } finally {
-            client.close()
-            source.recycle()
+            try {
+                closeClient?.invoke()
+            } finally {
+                if (!source.isRecycled) source.recycle()
+            }
         }
     }
 }
