@@ -180,7 +180,7 @@ private fun PosterApp(vm: EditorViewModel) {
                     Text("Export and sharing", style = MaterialTheme.typography.titleMedium)
                     Text("Posters are saved to your gallery only when you choose Save. If you choose Share, Android sends the selected poster to the app or recipient you choose. The recipient's privacy practices then apply.")
                     Text("Data collection and advertising", style = MaterialTheme.typography.titleMedium)
-                    Text("This version has no account sign-in, advertising, analytics, or in-app purchases. The app does not collect or share personal or sensitive user data.")
+                    Text("This version has no account sign-in, advertising, analytics, or in-app purchases. The app does not collect or send personal or sensitive user data to the developer or any app server. A poster is shared with another app only when you explicitly choose Share.")
                     Text("Permissions", style = MaterialTheme.typography.titleMedium)
                     Text("The app uses Android's Photo Picker, document picker, and MediaStore instead of broad photo, video, or storage permissions. It does not request camera, microphone, contacts, or location access.")
                     Text("Children's privacy", style = MaterialTheme.typography.titleMedium)
@@ -517,14 +517,20 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         .semantics { contentDescription = "Photo toolbar Back" },
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) { Text("Back", maxLines = 1) }
+                if (photo.asset != null) {
+                    OutlinedButton(
+                        onClick = { openPanel("Remove BG") },
+                        modifier = Modifier.width(96.dp).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                    ) { Text("Remove BG", maxLines = 1) }
+                }
                 ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
-                        Tool("Undo") { dismissPanel(); vm.undo() }
-                        Tool("Redo") { dismissPanel(); vm.redo() }
                         Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
                             dismissPanel()
                             pick(photo.id)
                         }
-                        if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
+                        Tool("Undo") { dismissPanel(); vm.undo() }
+                        Tool("Redo") { dismissPanel(); vm.redo() }
                         Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
                         Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
                         Tool("Backgrounds") { openPanel("Photo Background") }

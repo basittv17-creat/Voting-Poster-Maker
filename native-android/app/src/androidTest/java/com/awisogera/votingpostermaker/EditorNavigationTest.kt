@@ -55,8 +55,8 @@ class EditorNavigationTest {
             awaitText("Create a poster")
             tap("Privacy policy")
             awaitText("Privacy Policy")
-            awaitText("This version has no account sign-in, advertising, analytics, or in-app purchases.")
-            awaitText("For privacy questions, use the developer contact information shown on the Google Play listing.")
+            awaitText("Offline operation")
+            awaitText("Voting Poster Maker is designed to work offline. The native app does not request the Android INTERNET permission and does not send personal information to the developer.")
             back()
             awaitText("Create a poster")
         }
@@ -101,9 +101,9 @@ class EditorNavigationTest {
                     println("VPM gesture: waiting for drag of ${layer.name}")
                     val moved = persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
                     assertEquals(expected.filterNot { it.id == layer.id }, moved.layers.filterNot { it.id == layer.id })
-                    tapDock("Undo")
+                    tap("Undo")
                     persisted(store, seeded.id) { it.layers == expected }
-                    tapDock("Redo")
+                    tap("Redo")
                     persisted(store, seeded.id) { it.layers == moved.layers }
                     val movedLayer = moved.layers.first { it.id == layer.id }
                     val (pinchX, pinchY) = centerOnCanvas(movedLayer)
@@ -114,9 +114,9 @@ class EditorNavigationTest {
                         actual.scale > movedLayer.scale * 1.1f && abs(actual.rotation - movedLayer.rotation) > 10f
                     }
                     assertEquals(moved.layers.filterNot { it.id == layer.id }, transformed.layers.filterNot { it.id == layer.id })
-                    tapDock("Undo")
+                    tap("Undo")
                     persisted(store, seeded.id) { it.layers == moved.layers }
-                    tapDock("Redo")
+                    tap("Redo")
                     persisted(store, seeded.id) { it.layers == transformed.layers }
                     expected = transformed.layers
                 }
@@ -151,7 +151,7 @@ class EditorNavigationTest {
                 tap("A")
                 val pinned = bounds("Photo toolbar Back")
                 assertEquals(dock, bounds("Editor tools"))
-                tapDock("Remove BG")
+                tap("Remove BG")
                 assertEquals(dock, bounds("Editor tools"))
                 assertEquals(pinned, bounds("Photo toolbar Back"))
                 assertTrue(bounds("Editor panel").bottom <= dock.top)
@@ -178,7 +178,7 @@ class EditorNavigationTest {
                 refined = appliedSlot.cutout
                 assertEquals(source.name, appliedSlot.asset)
                 assertEquals(fixture.layers.filterNot { it.id == slot.id }, applied.layers.filterNot { it.id == slot.id })
-                tapDock("Undo")
+                tap("Undo")
                 persisted(store, fixture.id) { it.layers == fixture.layers }
             }
         } finally {
@@ -244,7 +244,7 @@ class EditorNavigationTest {
                                         }
                                     }
                                     tapDock(requireNotNull(slot.slot))
-                                } else tapDock("Replace photo")
+                                } else tap("Replace photo")
                                 val thumbnail = awaitNode("System Photo Picker photo") { node ->
                                     node.packageName?.toString()?.let { pkg ->
                                         pkg.contains("providers.media") || pkg.contains("photopicker")
