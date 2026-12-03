@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -65,53 +67,135 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
     }
     if (layer.kind == LayerKind.TEXT || layer.kind == LayerKind.VS) {
         var text by remember(layer.id, layer.text) { mutableStateOf(layer.text) }
-        OutlinedTextField(value = text, onValueChange = { text = it.take(800) }, label = { Text("Text") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.take(800) },
+            label = { Text("Text") },
+            supportingText = { Text("${text.length}/800 characters") },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            minLines = 2,
+            maxLines = 5,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Button(onClick = { update { it.copy(text = text) } }, enabled = text != layer.text) { Text("Apply text") }
+
+        Text("Text formatting")
         ToolRow {
-            Tool("Bold") { update { it.copy(bold = !it.bold) } }
-            Tool("Italic") { update { it.copy(italic = !it.italic) } }
-            Tool("Underline") { update { it.copy(underline = !it.underline) } }
-            listOf("start", "center", "end").forEach { alignment ->
-                Tool(alignment.replaceFirstChar(Char::uppercase)) { update { it.copy(textAlign = alignment) } }
+            FilterChip(layer.bold, { update { it.copy(bold = !it.bold) } }, label = { Text("Bold") })
+            FilterChip(layer.italic, { update { it.copy(italic = !it.italic) } }, label = { Text("Italic") })
+            FilterChip(layer.underline, { update { it.copy(underline = !it.underline) } }, label = { Text("Underline") })
+        }
+        Text("Horizontal alignment")
+        ToolRow {
+            listOf("Start" to "start", "Center" to "center", "End" to "end").forEach { (label, value) ->
+                FilterChip(layer.textAlign == value, { update { it.copy(textAlign = value) } }, label = { Text(label) })
             }
+        }
+        Text("Text direction")
+        ToolRow {
+            listOf("Auto" to "auto", "Left to right" to "ltr", "Right to left" to "rtl").forEach { (label, value) ->
+                FilterChip(layer.textDirection == value, { update { it.copy(textDirection = value) } }, label = { Text(label) })
+            }
+        }
+        Text("Vertical alignment")
+        ToolRow {
+            listOf("Top" to "top", "Center" to "center", "Bottom" to "bottom").forEach { (label, value) ->
+                FilterChip(layer.verticalTextAlign == value, { update { it.copy(verticalTextAlign = value) } }, label = { Text(label) })
+            }
+        }
+        Text("Text case")
+        ToolRow {
+            listOf("Original" to "original", "UPPERCASE" to "uppercase", "lowercase" to "lowercase", "Title case" to "title").forEach { (label, value) ->
+                FilterChip(layer.textCase == value, { update { it.copy(textCase = value) } }, label = { Text(label) })
+            }
+        }
+
+        Text("Android font families")
+        ToolRow {
+            nativeTextFonts.forEach { (title, font) ->
+                FilterChip(
+                    selected = layer.fontAsset == null && layer.font == font,
+                    onClick = { update { it.copy(font = font, fontAsset = null) } },
+                    label = { Text(title) },
+                )
+            }
+        }
+        Text(if (layer.fontAsset == null) "Legacy-compatible fonts" else "Imported font active")
+        ToolRow {
             legacyTextFonts.forEach { (title, font) ->
-                Tool(title) { update { it.copy(font = font, fontAsset = null) } }
+                FilterChip(
+                    selected = layer.fontAsset == null && layer.font == font,
+                    onClick = { update { it.copy(font = font, fontAsset = null) } },
+                    label = { Text(title) },
+                )
             }
             Tool("Import font") { pick("font:${layer.id}") }
-        }
-        Adjustment("Font size", layer.fontSize, 22f..220f) { value -> update { it.copy(fontSize = value) } }
-        Adjustment("Line spacing", layer.lineSpacing, .8f..2f) { value -> update { it.copy(lineSpacing = value) } }
-        ToolRow {
-            legacyTextPresets.forEach { preset ->
-                Tool(preset.title) { update(preset::applyTo) }
+            if (layer.fontAsset != null) Tool("Use system font") {
+                update { it.copy(font = "sans-serif", fontAsset = null) }
             }
+        }
+
+        Adjustment("Font size", layer.fontSize, 12f..260f) { value -> update { it.copy(fontSize = value) } }
+        Adjustment("Line spacing", layer.lineSpacing, .5f..2.5f) { value -> update { it.copy(lineSpacing = value) } }
+        ToolRow {
+            FilterChip(layer.autoFitText, { update { it.copy(autoFitText = !it.autoFitText) } },
+                label = { Text("Fit text to box") })
+        }
+        ToolRow {
+            legacyTextPresets.forEach { preset -> Tool(preset.title) { update(preset::applyTo) } }
         }
         Text("Modern text styles")
         ToolRow {
-            modernTextPresets.forEach { preset ->
-                Tool(preset.title) { update(preset::applyTo) }
-            }
+            modernTextPresets.forEach { preset -> Tool(preset.title) { update(preset::applyTo) } }
         }
+
         if (layer.kind == LayerKind.TEXT) {
             Adjustment("Letter spacing", layer.letterSpacing, -.08f..0.20f) { value ->
                 update { it.copy(letterSpacing = value) }
             }
+            Adjustment("Text padding", layer.textPadding, 0f..60f) { value ->
+                update { it.copy(textPadding = value) }
+            }
             Text("Text background")
             BackgroundTools { backdrop -> update { it.copy(backdrop = backdrop) } }
+            Adjustment("Background roundness", layer.textBackgroundRadius, 0f..140f) { value ->
+                update { it.copy(textBackgroundRadius = value) }
+            }
             Text("Original text background styles")
             ToolRow {
                 legacyTextBackgrounds.forEach { original ->
                     Tool(original.title) { update { it.copy(backdrop = original.backdrop) } }
                 }
-                Tool("Remove background") { update { it.copy(backdrop = Backdrop()) } }
+                Tool("Remove background") { update { it.copy(backdrop = Backdrop(), textBackgroundRadius = 0f) } }
+            }
+            Text("Text fill color")
+            Swatches(legacyTextColors) { color -> update { it.copy(color = color) } }
+            ColorHexEditor("Custom text color", layer.color) { color -> update { it.copy(color = color) } }
+            Text("Gradient text accent")
+            Swatches { color -> update { it.copy(accent = color) } }
+            Tool("Use solid text fill") { update { it.copy(accent = 0L) } }
+            ColorHexEditor("Gradient accent color", layer.accent.takeIf { it != 0L } ?: 0xff64e5fb) { color ->
+                update { it.copy(accent = color) }
             }
             Text("Outline color")
             Swatches(legacyTextStrokeColors + swatches.filterNot(legacyTextStrokeColors::contains)) { color ->
                 update { it.copy(strokeColor = color) }
             }
+            ColorHexEditor("Custom outline color", layer.strokeColor) { color ->
+                update { it.copy(strokeColor = color) }
+            }
         }
         Text("Shadow color")
         Swatches { color -> update { it.copy(shadowColor = color) } }
+        ColorHexEditor("Custom shadow color", layer.shadowColor ?: layer.strokeColor) { color ->
+            update { it.copy(shadowColor = color) }
+        }
+        Adjustment("Shadow horizontal offset", layer.shadowOffsetX, -30f..30f) { value ->
+            update { it.copy(shadowOffsetX = value) }
+        }
+        Adjustment("Shadow vertical offset", layer.shadowOffsetY, -30f..30f) { value ->
+            update { it.copy(shadowOffsetY = value) }
+        }
     }
     if (layer.kind in listOf(LayerKind.TEXT, LayerKind.SHAPE, LayerKind.VS)) {
         Text(if (layer.kind == LayerKind.TEXT) "Original text colors" else "Fill")
@@ -144,6 +228,28 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
     }
     OutlinedTextField(name, { name = it.take(80) }, label = { Text("Layer name") }, modifier = Modifier.fillMaxWidth())
     if (name.isNotBlank() && name.trim() != layer.name) Tool("Rename") { update { it.copy(name = name.trim()) } }
+}
+
+@Composable
+private fun ColorHexEditor(label: String, current: Long, apply: (Long) -> Unit) {
+    var value by remember(current) {
+        mutableStateOf(current.toString(16).padStart(8, '0').takeLast(8).uppercase())
+    }
+    val parsed = remember(value) {
+        val digits = value.trim().removePrefix("#")
+        val valid = digits.length == 6 || digits.length == 8
+        if (!valid || !digits.all { it.digitToIntOrNull(16) != null }) null
+        else digits.toLongOrNull(16)?.let { if (digits.length == 6) 0xff000000L or it else it }
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = { value = it.filter { char -> char == '#' || char.digitToIntOrNull(16) != null }.take(9).uppercase() },
+        label = { Text(label) },
+        supportingText = { Text("Enter #RRGGBB or #AARRGGBB") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Button(onClick = { parsed?.let(apply) }, enabled = parsed != null) { Text("Apply color") }
 }
 
 @Composable

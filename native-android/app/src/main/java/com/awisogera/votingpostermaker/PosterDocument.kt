@@ -1,6 +1,7 @@
 package com.awisogera.votingpostermaker
 
 import kotlinx.serialization.Serializable
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.cos
 import kotlin.math.sin
@@ -59,7 +60,37 @@ data class PosterLayer(
     val warmth: Float = 0f,
     val vignette: Boolean = false,
     val shadowColor: Long? = null,
+    // Defaults preserve compatibility with existing saved JSON designs.
+    val textDirection: String = "auto",
+    val verticalTextAlign: String = "center",
+    val textCase: String = "original",
+    val autoFitText: Boolean = false,
+    val textPadding: Float = 6f,
+    val textBackgroundRadius: Float = 0f,
+    val shadowOffsetX: Float = 2f,
+    val shadowOffsetY: Float = 3f,
 ) {
+    /** Render a case-transformed copy without changing the text saved by the user. */
+    fun displayText(): String = when (textCase) {
+        "uppercase" -> text.uppercase(Locale.ROOT)
+        "lowercase" -> text.lowercase(Locale.ROOT)
+        "title" -> {
+            var wordStart = true
+            buildString {
+                text.forEach { character ->
+                    if (character.isLetter()) {
+                        append(if (wordStart) character.titlecase(Locale.ROOT) else character.toString())
+                        wordStart = false
+                    } else {
+                        append(character)
+                        if (character.isWhitespace()) wordStart = true
+                    }
+                }
+            }
+        }
+        else -> text
+    }
+
     /** Restore a photo's visible framing without deleting its original, mask or backdrop. */
     fun resetPhotoTransform(): PosterLayer = copy(
         scale = 1f, rotation = 0f, flipX = false, flipY = false,

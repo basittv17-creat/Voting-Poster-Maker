@@ -445,7 +445,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                                     Text("Select an unlocked text layer to apply one of the original 3D styles.")
                                     Tool("Add text") {
                                         vm.add(PosterLayer(kind = LayerKind.TEXT, name = "Text",
-                                            width = 820f, height = 230f, text = "Your headline"))
+                                            width = 820f, height = 230f, text = "Your headline", autoFitText = true))
                                         panel = "Selection"
                                     }
                                 } else {
@@ -575,7 +575,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 Tool("Redo", vm::redo)
                 Tool("Background") { panel = "Background" }
                 Tool("Text") {
-                    vm.add(PosterLayer(kind = LayerKind.TEXT, name = "Text", width = 820f, height = 230f, text = "Your headline"))
+                    vm.add(PosterLayer(kind = LayerKind.TEXT, name = "Text", width = 820f, height = 230f, text = "Your headline", autoFitText = true))
                     panel = "Selection"
                 }
                 Tool("3D Backgrounds") { panel = "3D Backgrounds" }

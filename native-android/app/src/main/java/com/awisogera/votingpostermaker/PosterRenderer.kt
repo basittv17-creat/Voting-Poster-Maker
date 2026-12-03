@@ -2,6 +2,7 @@ package com.awisogera.votingpostermaker
 
 import android.content.Context
 import android.graphics.*
+import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
@@ -9,10 +10,13 @@ import android.text.TextPaint
 import androidx.exifinterface.media.ExifInterface
 import kotlin.math.max
 import kotlin.math.min
+import java.util.concurrent.ConcurrentHashMap
 
 private val legacyFrameAssets = setOf("green_gold", "tagda_muqabla")
 
 class PosterRenderer(private val context: Context, private val store: ProjectStore) {
+    private val importedTypefaces = ConcurrentHashMap<String, Typeface>()
+
     fun load(key: String, maxEdge: Int): Bitmap? {
         val bundled = key.startsWith("frame:")
         val path = if (bundled) "frames/${key.removePrefix("frame:")}.png" else ""
@@ -122,7 +126,7 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
                     if (layer.stroke > 0) outline(canvas, box, layer.strokeColor.toInt(), layer.stroke)
                 }
                 LayerKind.TEXT -> {
-                    backdrop(canvas, layer.backdrop, box, bitmaps)
+                    textBackdrop(canvas, layer, box, bitmaps)
                     text(canvas, layer, box)
                 }
                 LayerKind.STICKER -> {
@@ -157,6 +161,18 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
         canvas.restoreToCount(outer)
     }
 
+    private fun textBackdrop(canvas: Canvas, layer: PosterLayer, box: RectF, bitmaps: Map<String, Bitmap>) {
+        val radius = layer.textBackgroundRadius.coerceIn(0f, min(box.width(), box.height()) / 2f)
+        if (radius <= 0f) {
+            backdrop(canvas, layer.backdrop, box, bitmaps)
+            return
+        }
+        val save = canvas.save()
+        canvas.clipPath(Path().apply { addRoundRect(box, radius, radius, Path.Direction.CW) })
+        backdrop(canvas, layer.backdrop, box, bitmaps)
+        canvas.restoreToCount(save)
+    }
+
     private fun text(canvas: Canvas, layer: PosterLayer, box: RectF) {
         val fontStyle = when {
             layer.bold && layer.italic -> Typeface.BOLD_ITALIC
@@ -164,27 +180,63 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
             layer.italic -> Typeface.ITALIC
             else -> Typeface.NORMAL
         }
-        val font = layer.fontAsset?.let { runCatching { Typeface.createFromFile(store.asset(it)) }.getOrNull() }
-            ?: Typeface.create(layer.font, Typeface.NORMAL)
+        val font = layer.fontAsset?.let { key ->
+            importedTypefaces[key] ?: runCatching { Typeface.createFromFile(store.asset(key)) }
+                .getOrNull()?.let { importedTypefaces.putIfAbsent(key, it) ?: it }
+        } ?: Typeface.create(layer.font, Typeface.NORMAL)
+        val displayText = layer.displayText()
+        val padding = layer.textPadding.coerceIn(0f, min(box.width(), box.height()) / 2f)
+        val contentWidth = (box.width() - padding * 2f).toInt().coerceAtLeast(1)
+        val contentHeight = (box.height() - padding * 2f).coerceAtLeast(1f)
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create(font, fontStyle)
-            textSize = layer.fontSize
             color = layer.color.toInt()
             isUnderlineText = layer.underline
-            letterSpacing = layer.letterSpacing
+            letterSpacing = layer.letterSpacing.coerceIn(-0.2f, 0.5f)
         }
-        val layout = StaticLayout.Builder.obtain(layer.text, 0, layer.text.length, paint,
-            (box.width() - 12).toInt().coerceAtLeast(1))
-            .setAlignment(when (layer.textAlign) {
-                "start" -> Layout.Alignment.ALIGN_NORMAL
-                "end" -> Layout.Alignment.ALIGN_OPPOSITE
-                else -> Layout.Alignment.ALIGN_CENTER
-            })
-            .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
-            .setLineSpacing(0f, layer.lineSpacing)
-            .build()
+        val direction = when (layer.textDirection) {
+            "ltr" -> TextDirectionHeuristics.LTR
+            "rtl" -> TextDirectionHeuristics.RTL
+            else -> TextDirectionHeuristics.FIRSTSTRONG_LTR
+        }
+        val alignment = when (layer.textAlign) {
+            "start" -> Layout.Alignment.ALIGN_NORMAL
+            "end" -> Layout.Alignment.ALIGN_OPPOSITE
+            else -> Layout.Alignment.ALIGN_CENTER
+        }
+        fun buildLayout(size: Float): StaticLayout {
+            paint.textSize = size
+            val builder = StaticLayout.Builder.obtain(displayText, 0, displayText.length, paint, contentWidth)
+                .setAlignment(alignment)
+                .setTextDirection(direction)
+                .setLineSpacing(0f, layer.lineSpacing.coerceIn(0.5f, 3f))
+                .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+                .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+                .setIncludePad(true)
+            if (Build.VERSION.SDK_INT >= 28) builder.setUseLineSpacingFromFallbacks(true)
+            return builder.build()
+        }
+
+        val baseSize = layer.fontSize.coerceIn(8f, 320f)
+        var layout = buildLayout(baseSize)
+        if (layer.autoFitText && displayText.isNotBlank() && layout.height > contentHeight) {
+            var low = 8f
+            var high = baseSize
+            repeat(12) {
+                val middle = (low + high) / 2f
+                if (buildLayout(middle).height <= contentHeight) high = middle else low = middle
+            }
+            layout = buildLayout(high)
+        }
+
+        val top = when (layer.verticalTextAlign) {
+            "top" -> box.top + padding
+            "bottom" -> box.bottom - padding - layout.height
+            else -> box.top + padding + (contentHeight - layout.height) / 2f
+        }
         val save = canvas.save()
-        canvas.translate(box.left + 6f, -layout.height / 2f)
+        canvas.clipRect(box)
+        canvas.translate(box.left + padding, top)
         if (layer.stroke > 0) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = layer.stroke * 2
@@ -193,12 +245,17 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
             paint.style = Paint.Style.FILL
             paint.color = layer.color.toInt()
         }
-        if (layer.shadow > 0) paint.setShadowLayer(layer.shadow, 2f, 3f, (layer.shadowColor ?: layer.strokeColor).toInt())
+        if (layer.shadow > 0) {
+            paint.setShadowLayer(layer.shadow, layer.shadowOffsetX, layer.shadowOffsetY,
+                (layer.shadowColor ?: layer.strokeColor).toInt())
+        }
         if (layer.accent != 0L && layer.kind in listOf(LayerKind.TEXT, LayerKind.STICKER)) {
             paint.shader = LinearGradient(0f, 0f, 0f, layout.height.toFloat().coerceAtLeast(1f),
                 layer.color.toInt(), layer.accent.toInt(), Shader.TileMode.CLAMP)
         }
         layout.draw(canvas)
+        paint.clearShadowLayer()
+        paint.shader = null
         canvas.restoreToCount(save)
     }
 

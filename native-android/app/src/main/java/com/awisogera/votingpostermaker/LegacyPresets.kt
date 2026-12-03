@@ -60,6 +60,19 @@ internal val legacyTextStrokeColors: List<Long> = listOf(
 
 /** Keep all legacy font labels. Android maps unavailable WebView family names
  * to the closest platform typefaces; an imported font remains selectable. */
+/** Native Android typeface families; these are platform family names, not Web-font aliases. */
+internal val nativeTextFonts: List<Pair<String, String>> = listOf(
+    "System Sans" to "sans-serif",
+    "Sans Light" to "sans-serif-light",
+    "Sans Medium" to "sans-serif-medium",
+    "Sans Black" to "sans-serif-black",
+    "Sans Condensed" to "sans-serif-condensed",
+    "Serif" to "serif",
+    "Monospace" to "monospace",
+    "Casual" to "casual",
+    "Small Caps" to "sans-serif-smallcaps",
+)
+
 internal val legacyTextFonts: List<Pair<String, String>> = listOf(
     "Arial" to "sans-serif",
     "Georgia" to "serif",
