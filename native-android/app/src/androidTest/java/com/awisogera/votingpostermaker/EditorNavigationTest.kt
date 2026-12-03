@@ -473,18 +473,11 @@ class EditorNavigationTest {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
         assertTrue("No visible touch bounds for $label", !bounds.isEmpty)
-        if (label == "system Photo Picker thumbnail") {
-            shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            return
-        }
-        if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            SystemClock.sleep(120)
-            return
-        }
+        // Use a real screen-coordinate tap for Compose controls. Accessibility ACTION_CLICK
+        // can report success without delivering the click to the visible Material button.
         shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        SystemClock.sleep(120)
     }
 
     private fun back() = shell("input keyevent KEYCODE_BACK")

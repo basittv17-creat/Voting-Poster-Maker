@@ -476,7 +476,8 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
             }
         }
     }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    key(photo?.id) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .horizontalScroll(rememberScrollState())
@@ -541,6 +542,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     panel = "Selection"
                 }
             }
+        }
         }
     }
 }
