@@ -210,6 +210,53 @@ class PosterDocumentTest {
         assertEquals(styled, Json.decodeFromString<PosterLayer>(Json.encodeToString(styled)))
     }
 
+    @Test fun advancedTextFormattingSerializesAndResetPreservesContentAndPlacement() {
+        val original = PosterLayer(
+            kind = LayerKind.TEXT,
+            name = "Urdu headline",
+            text = "پاکستان · Vote 2026",
+            x = 420f,
+            y = 370f,
+            width = 920f,
+            height = 260f,
+            strikethrough = true,
+            textDirection = "rtl",
+            verticalTextAlign = "bottom",
+            textCase = "uppercase",
+            autoFitText = true,
+            textPadding = 18f,
+            textBackgroundRadius = 24f,
+            shadowOffsetX = -6f,
+            shadowOffsetY = 9f,
+        )
+        assertEquals(original, Json.decodeFromString<PosterLayer>(Json.encodeToString(original)))
+        val reset = original.resetTextStyle()
+        assertEquals(original.text, reset.text)
+        assertEquals(original.x, reset.x, 0f)
+        assertEquals(original.y, reset.y, 0f)
+        assertEquals(original.width, reset.width, 0f)
+        assertEquals(original.height, reset.height, 0f)
+        assertFalse(reset.strikethrough)
+        assertEquals("auto", reset.textDirection)
+        assertEquals("center", reset.verticalTextAlign)
+        assertEquals("original", reset.textCase)
+        assertFalse(reset.autoFitText)
+        assertEquals(6f, reset.textPadding, 0f)
+    }
+
+    @Test fun caseTransformDoesNotMutateOriginalUrduOrEnglishText() {
+        val layer = PosterLayer(kind = LayerKind.TEXT, name = "Mixed", text = "پاکستان Vote 2026")
+        assertEquals("پاکستان VOTE 2026", layer.copy(textCase = "uppercase").displayText())
+        assertEquals("پاکستان vote 2026", layer.copy(textCase = "lowercase").displayText())
+        assertEquals("پاکستان Vote 2026", layer.text)
+    }
+
+    @Test fun unicodeTextLimitNeverSplitsASurrogatePair() {
+        assertEquals("A😀", "A😀B".takeCodePoints(2))
+        assertEquals("Vote 😀", "Vote 😀 پاکستان".takeCodePoints(6))
+        assertEquals("", "پاکستان".takeCodePoints(0))
+    }
+
     @Test fun modernFramesReplaceEachOtherWithoutChangingPhotoAssetsOrLegacyGeometry() {
         val original = templates(PosterMode.VOTING).first().create(PosterMode.VOTING)
         val a = original.layers.first { it.slot == "A" }

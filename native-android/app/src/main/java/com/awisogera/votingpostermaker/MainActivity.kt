@@ -72,6 +72,7 @@ private fun PosterApp(vm: EditorViewModel) {
     val preferences = remember(context.applicationContext) { EditorPreferences(context.applicationContext) }
     val resume by preferences.resumeDesign.collectAsStateWithLifecycle(initialValue = null)
     var startupHandled by rememberSaveable { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<SavedPoster?>(null) }
     LaunchedEffect(resume, savedProjects, screen) {
         if (!startupHandled && resume != null) {
             if (resume == true && savedProjects == null && screen == "home") return@LaunchedEffect
@@ -142,12 +143,15 @@ private fun PosterApp(vm: EditorViewModel) {
                     Text("My Designs", style = MaterialTheme.typography.headlineMedium)
                     if (projects.isEmpty()) Text("Your editable designs will appear here.")
                     projects.forEach { item ->
-                        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                            if (vm.open(item)) {
-                                mode = vm.document.value?.mode ?: mode
-                                screen = "editor"
-                            }
-                        }) { Text(item.title) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                                if (vm.open(item)) {
+                                    mode = vm.document.value?.mode ?: mode
+                                    screen = "editor"
+                                }
+                            }) { Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            TextButton(onClick = { pendingDelete = item }) { Text("Delete") }
+                        }
                     }
                 }
                 "settings" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -194,6 +198,22 @@ private fun PosterApp(vm: EditorViewModel) {
                 }
             }
         }
+    }
+    pendingDelete?.let { item ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete saved design?") },
+            text = { Text(item.title + " and files used only by this design will be deleted from this device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    vm.deleteSaved(item)
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            },
+        )
     }
 }
 

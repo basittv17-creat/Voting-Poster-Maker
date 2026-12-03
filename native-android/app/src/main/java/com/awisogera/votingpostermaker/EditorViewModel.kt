@@ -13,6 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class CutoutPreview(val documentId: String, val layerId: String, val original: String, val image: String, val temporary: Boolean = true)
 
+private sealed interface PersistenceAction {
+    data class Save(val document: PosterDocument) : PersistenceAction
+    data class Delete(val id: String, val completion: CompletableDeferred<Unit>) : PersistenceAction
+}
+
 class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private val store = ProjectStore(app)
     val renderer = PosterRenderer(app, store)
@@ -32,24 +37,55 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private var cutoutRequest = 0L
     private val history = ArrayDeque<PosterDocument>()
     private val future = ArrayDeque<PosterDocument>()
-    private val saves = Channel<PosterDocument>(Channel.UNLIMITED)
+    private val persistence = Channel<PersistenceAction>(Channel.UNLIMITED)
     private var gestureStart: PosterDocument? = null
 
     init {
         viewModelScope.launch {
-            for (item in saves) {
+            for (action in persistence) {
                 try {
-                    withContext(Dispatchers.IO) { store.save(item) }
+                    when (action) {
+                        is PersistenceAction.Save -> withContext(Dispatchers.IO) { store.save(action.document) }
+                        is PersistenceAction.Delete -> {
+                            withContext(Dispatchers.IO) { store.delete(action.id) }
+                            action.completion.complete(Unit)
+                        }
+                    }
                 } catch (e: CancellationException) {
+                    if (action is PersistenceAction.Delete) action.completion.completeExceptionally(e)
                     throw e
                 } catch (e: Exception) {
-                    notice.value = "Autosave failed. Your current design remains available."
+                    if (action is PersistenceAction.Delete) action.completion.completeExceptionally(e)
+                    else notice.value = "Autosave failed. Your current design remains available."
                 }
             }
         }
     }
 
-    private fun save(doc: PosterDocument) { saves.trySend(doc) }
+    private fun save(doc: PosterDocument) {
+        persistence.trySend(PersistenceAction.Save(doc))
+    }
+
+    fun deleteSaved(item: SavedPoster) = viewModelScope.launch {
+        val completion = CompletableDeferred<Unit>()
+        try {
+            persistence.send(PersistenceAction.Delete(item.id, completion))
+            completion.await()
+            if (_document.value?.id == item.id) {
+                cancelCutout()
+                _document.value = null
+                history.clear()
+                future.clear()
+                gestureStart = null
+            }
+            notice.value = "Design deleted."
+        } catch (e: CancellationException) {
+            completion.cancel(e)
+            throw e
+        } catch (_: Exception) {
+            notice.value = "Could not delete this design."
+        }
+    }
 
     fun open(doc: PosterDocument) {
         cancelCutout()

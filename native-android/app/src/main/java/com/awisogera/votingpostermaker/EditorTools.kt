@@ -13,6 +13,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
+internal fun String.takeCodePoints(maxCodePoints: Int): String {
+    require(maxCodePoints >= 0)
+    val count = codePointCount(0, length)
+    return if (count <= maxCodePoints) this else substring(0, offsetByCodePoints(0, maxCodePoints))
+}
+
 private val swatches = listOf(
     0xffef67d2, 0xff111827, 0xffffffff, 0xff7dd3fc, 0xfffda4af, 0xfffde68a, 0xff86efac,
     0xffc4b5fd, 0xfffb7185, 0xff38bdf8, 0xfff5f5f5, 0xff222222, 0xfff97316, 0xff22c55e, 0xff8b5cf6,
@@ -74,9 +80,9 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
         var text by remember(layer.id, layer.text) { mutableStateOf(layer.text) }
         OutlinedTextField(
             value = text,
-            onValueChange = { text = it.take(800) },
+            onValueChange = { text = it.takeCodePoints(800) },
             label = { Text("Text") },
-            supportingText = { Text("${text.length}/800 characters") },
+            supportingText = { Text(text.codePointCount(0, text.length).toString() + "/800 characters") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             minLines = 2,
             maxLines = 5,
@@ -89,6 +95,8 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
             FilterChip(layer.bold, { update { it.copy(bold = !it.bold) } }, label = { Text("Bold") })
             FilterChip(layer.italic, { update { it.copy(italic = !it.italic) } }, label = { Text("Italic") })
             FilterChip(layer.underline, { update { it.copy(underline = !it.underline) } }, label = { Text("Underline") })
+            FilterChip(layer.strikethrough, { update { it.copy(strikethrough = !it.strikethrough) } },
+                label = { Text("Strikethrough") })
         }
         Text("Horizontal alignment")
         ToolRow {
@@ -139,6 +147,8 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
         }
 
         Adjustment("Font size", layer.fontSize, 12f..260f) { value -> update { it.copy(fontSize = value) } }
+        Adjustment("Text box width", layer.width, 120f..1200f) { value -> update { it.copy(width = value) } }
+        Adjustment("Text box height", layer.height, 80f..900f) { value -> update { it.copy(height = value) } }
         Adjustment("Line spacing", layer.lineSpacing, .5f..2.5f) { value -> update { it.copy(lineSpacing = value) } }
         ToolRow {
             FilterChip(layer.autoFitText, { update { it.copy(autoFitText = !it.autoFitText) } },
@@ -199,6 +209,7 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
         Adjustment("Shadow vertical offset", layer.shadowOffsetY, -30f..30f) { value ->
             update { it.copy(shadowOffsetY = value) }
         }
+        if (layer.kind == LayerKind.TEXT) Tool("Reset text style") { update { it.resetTextStyle() } }
     }
     if (layer.kind in listOf(LayerKind.TEXT, LayerKind.SHAPE, LayerKind.VS)) {
         Text(if (layer.kind == LayerKind.TEXT) "Original text colors" else "Fill")
@@ -209,8 +220,10 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
     Adjustment("Resize", layer.scale, .15f..6f) { value -> update { it.copy(scale = value) } }
     Adjustment("Rotation", layer.rotation, -360f..360f) { value -> update { it.copy(rotation = value) } }
     Adjustment("Opacity", layer.opacity, 0f..1f) { value -> update { it.copy(opacity = value) } }
-    Adjustment("Stroke", layer.stroke, 0f..22f) { value -> update { it.copy(stroke = value) } }
-    Adjustment("Shadow", layer.shadow, 0f..22f) { value -> update { it.copy(shadow = value) } }
+    Adjustment(if (layer.kind == LayerKind.TEXT || layer.kind == LayerKind.VS) "Text outline width" else "Stroke",
+        layer.stroke, 0f..22f) { value -> update { it.copy(stroke = value) } }
+    Adjustment(if (layer.kind == LayerKind.TEXT || layer.kind == LayerKind.VS) "Text shadow blur" else "Shadow",
+        layer.shadow, 0f..22f) { value -> update { it.copy(shadow = value) } }
     ToolRow {
         Tool("Reset transform") {
             if (layer.kind == LayerKind.PHOTO) {

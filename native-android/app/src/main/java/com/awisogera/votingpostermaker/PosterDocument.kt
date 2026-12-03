@@ -43,6 +43,7 @@ data class PosterLayer(
     val bold: Boolean = false,
     val italic: Boolean = false,
     val underline: Boolean = false,
+    val strikethrough: Boolean = false,
     val textAlign: String = "center",
     val lineSpacing: Float = 1f,
     val letterSpacing: Float = 0f,
@@ -95,6 +96,35 @@ data class PosterLayer(
     fun resetPhotoTransform(): PosterLayer = copy(
         scale = 1f, rotation = 0f, flipX = false, flipY = false,
         cropZoom = 1f, cropX = 0f, cropY = 0f,
+    )
+
+    /** Reset typography and text effects without changing the text or its placement. */
+    fun resetTextStyle(): PosterLayer = copy(
+        color = 0xffffffff,
+        accent = 0L,
+        backdrop = Backdrop(),
+        font = "sans-serif",
+        fontAsset = null,
+        fontSize = 70f,
+        bold = false,
+        italic = false,
+        underline = false,
+        strikethrough = false,
+        textAlign = "center",
+        lineSpacing = 1f,
+        letterSpacing = 0f,
+        stroke = 0f,
+        strokeColor = 0xff080d1b,
+        shadow = 0f,
+        shadowColor = null,
+        textDirection = "auto",
+        verticalTextAlign = "center",
+        textCase = "original",
+        autoFitText = false,
+        textPadding = 6f,
+        textBackgroundRadius = 0f,
+        shadowOffsetX = 2f,
+        shadowOffsetY = 3f,
     )
 
     fun duplicate(): PosterLayer = copy(

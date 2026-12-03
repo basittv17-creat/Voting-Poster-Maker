@@ -94,6 +94,41 @@ class OfflinePosterTest {
     }
 
     @Test
+    fun deletingSavedDesignCleansOnlyUnreferencedImportedAssets() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = ProjectStore(context)
+        val firstOnly = store.newAsset().apply { writeText("first-only") }
+        val shared = store.newAsset().apply { writeText("shared") }
+        val secondOnly = store.newAsset().apply { writeText("second-only") }
+        val first = PosterDocument(
+            PosterMode.SINGLE,
+            layers = listOf(PosterLayer(kind = LayerKind.PHOTO, name = "First", asset = firstOnly.name, cutout = shared.name)),
+        )
+        val second = PosterDocument(
+            PosterMode.SINGLE,
+            background = Backdrop(image = shared.name),
+            layers = listOf(PosterLayer(kind = LayerKind.PHOTO, name = "Second", asset = secondOnly.name)),
+        )
+        try {
+            store.save(first)
+            store.save(second)
+            store.delete(first.id)
+            assertFalse(firstOnly.exists())
+            assertTrue(shared.exists())
+            assertTrue(secondOnly.exists())
+            store.delete(second.id)
+            assertFalse(shared.exists())
+            assertFalse(secondOnly.exists())
+        } finally {
+            runCatching { store.delete(first.id) }
+            runCatching { store.delete(second.id) }
+            firstOnly.delete()
+            shared.delete()
+            secondOnly.delete()
+        }
+    }
+
+    @Test
     fun exportsMultilineUrduAndMixedText() {
         runBlocking {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -123,6 +158,75 @@ class OfflinePosterTest {
             } finally {
                 rendered.delete()
             }
+        }
+    }
+
+    @Test
+    fun exportsRtlTextWithAutoFitAndVerticalAlignment() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val exporter = PosterExport(context, PosterRenderer(context, ProjectStore(context)))
+        val top = PosterLayer(
+            kind = LayerKind.TEXT,
+            name = "Top Urdu",
+            x = 600f,
+            y = 280f,
+            width = 1000f,
+            height = 180f,
+            text = "اپنا ووٹ ضرور ڈالیں\\nپاکستان · Vote 2026",
+            fontSize = 130f,
+            textDirection = "rtl",
+            verticalTextAlign = "top",
+            autoFitText = true,
+            color = 0xffffffff,
+        )
+        val bottom = PosterLayer(
+            kind = LayerKind.TEXT,
+            name = "Bottom Urdu",
+            x = 600f,
+            y = 650f,
+            width = 1000f,
+            height = 180f,
+            text = "پاکستان زندہ باد",
+            fontSize = 76f,
+            textDirection = "rtl",
+            verticalTextAlign = "bottom",
+            color = 0xffffffff,
+        )
+        val file = exporter.render(
+            PosterDocument(PosterMode.SINGLE, background = Backdrop(), layers = listOf(top, bottom)),
+            1200,
+            ExportFormat.PNG,
+        )
+        try {
+            val bitmap = requireNotNull(BitmapFactory.decodeFile(file.path))
+            try {
+                fun inkBounds(layer: PosterLayer): Pair<Int, Int> {
+                    var first = Int.MAX_VALUE
+                    var last = Int.MIN_VALUE
+                    val left = (layer.x - layer.width / 2).toInt().coerceAtLeast(0)
+                    val right = (layer.x + layer.width / 2).toInt().coerceAtMost(bitmap.width)
+                    val topEdge = (layer.y - layer.height / 2).toInt().coerceAtLeast(0)
+                    val bottomEdge = (layer.y + layer.height / 2).toInt().coerceAtMost(bitmap.height)
+                    for (y in topEdge until bottomEdge) for (x in left until right) {
+                        if (bitmap.getPixel(x, y) ushr 24 > 24) {
+                            first = minOf(first, y)
+                            last = maxOf(last, y)
+                        }
+                    }
+                    assertTrue("Text ink exists for " + layer.name, first != Int.MAX_VALUE)
+                    return first to last
+                }
+                val topInk = inkBounds(top)
+                val bottomInk = inkBounds(bottom)
+                assertTrue("Top-aligned RTL text starts above its layer centre", topInk.first < top.y)
+                assertTrue("Top-aligned text stays inside its box", topInk.second < top.y + top.height / 2f)
+                assertTrue("Bottom-aligned RTL text starts below its layer centre", bottomInk.first > bottom.y)
+                assertTrue("Bottom-aligned text stays inside its box", bottomInk.second < bottom.y + bottom.height / 2f)
+            } finally {
+                bitmap.recycle()
+            }
+        } finally {
+            file.delete()
         }
     }
 

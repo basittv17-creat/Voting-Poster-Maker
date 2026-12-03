@@ -197,6 +197,7 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
             typeface = Typeface.create(font, fontStyle)
             color = layer.color.toInt()
             isUnderlineText = layer.underline
+            isStrikeThruText = layer.strikethrough
             letterSpacing = layer.letterSpacing.coerceIn(-0.2f, 0.5f)
         }
         val direction = when (layer.textDirection) {

@@ -27,6 +27,8 @@ interface PosterDao {
     @Upsert suspend fun save(poster: SavedPoster)
     @Query("DELETE FROM SavedPoster WHERE id = :id")
     suspend fun delete(id: String)
+    @Query("SELECT * FROM SavedPoster")
+    suspend fun all(): List<SavedPoster>
 }
 
 @Database(entities = [SavedPoster::class], version = 1, exportSchema = false)
@@ -53,6 +55,36 @@ class ProjectStore(private val context: Context) {
     }
 
     fun read(poster: SavedPoster): PosterDocument = json.decodeFromString(poster.data)
+
+    suspend fun delete(id: String) {
+        dao.delete(id)
+        val referencedAssets = try {
+            dao.all().flatMap { saved ->
+                val document = read(saved)
+                buildList {
+                    document.background.image?.let(::add)
+                    document.layers.forEach { layer ->
+                        layer.asset?.let(::add)
+                        layer.cutout?.let(::add)
+                        layer.backdrop.image?.let(::add)
+                        layer.fontAsset?.let(::add)
+                    }
+                }
+            }.toSet()
+        } catch (_: Exception) {
+            // A corrupt remaining project must never cause user assets to be deleted.
+            return
+        }
+        withContext(Dispatchers.IO) {
+            assets.listFiles()?.forEach { file ->
+                if (file.isFile && file.name !in referencedAssets &&
+                    file.name.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
+                    file.delete()
+                }
+            }
+        }
+    }
+
     fun asset(key: String): File {
         require(key.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "Invalid poster asset key." }
         return File(assets, key)

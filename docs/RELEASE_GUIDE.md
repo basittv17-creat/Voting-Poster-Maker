@@ -4,9 +4,9 @@
 
 ## Current Native Play candidate — 3 December 2026
 
-The native branch now prepares versionName **10.4** / versionCode **14**, with application ID `com.awisogera.votingpostermaker`, minSdk 24 and targetSdk 36. The signed candidate workflow must produce both the upload-signed AAB and APK from the exact current branch commit. It verifies the existing upload-certificate lineage, API target, least-privilege permissions, 16 KB ZIP alignment and 64-bit ELF LOAD-segment alignment.
+The native branch now prepares versionName **10.6** / versionCode **16**, with application ID `com.awisogera.votingpostermaker`, minSdk 24 and targetSdk 36. The signed candidate workflow must produce both the upload-signed AAB and APK from the exact current branch commit. It verifies the existing upload-certificate lineage, API target, least-privilege permissions, 16 KB ZIP alignment and 64-bit ELF LOAD-segment alignment.
 
-The app exposes its privacy policy from Home → Privacy policy. The repository's `privacy-policy.html` is the corresponding public policy page. Play Console Data safety, ads, content rating, target audience, store listing assets/contact details, and release-track declarations still require owner completion in the Console. The actual highest versionCode already uploaded to Play Console must be checked there; if it is 14 or higher, increment the native versionCode before upload.
+The app exposes its privacy policy from Home → Privacy policy. The repository's `privacy-policy.html` is the corresponding public policy page. Play Console Data safety, ads, content rating, target audience, store listing assets/contact details, and release-track declarations still require owner completion in the Console. The actual highest versionCode already uploaded to Play Console must be checked there; if it is 16 or higher, increment the native versionCode before upload.
 
 Run `bash scripts/check-16kb-alignment.sh app/build/outputs/apk/release/app-release.apk` from `native-android` to inspect 64-bit native library ELF segments.
 
@@ -36,6 +36,6 @@ The native app now bundles exact copies of the two used voting frame PNGs and th
 
 ## Native typography update — December 3, 2026
 
-The latest native source candidate is **10.5 / versionCode 15**. Typography controls now support RTL/LTR/automatic direction, vertical alignment, case transforms, Android-native font families, imported fonts, optional auto-fit, text padding and rounded backgrounds, gradient accents, custom ARGB colors, and shadow offsets. Text rendering now clips to the text layer, uses fallback font metrics for complex scripts, and caches imported typefaces. New text layers start with fit-to-box enabled; older saved designs retain their original setting through serialization defaults.
+The latest native source candidate is **10.6 / versionCode 16**. Typography controls now include independent text-box width/height, strikethrough, Unicode-safe text entry, and a reset-style action that preserves content and placement, alongside RTL/LTR direction, vertical alignment, case transforms, Android-native fonts, imported fonts, auto-fit, text padding/roundness, gradient accents, custom ARGB colors and shadow offsets. My Designs includes confirmed deletion with shared-asset cleanup; the persistence queue serializes saves and deletes to prevent stale autosaves from recreating removed designs.
 
 Application source remains Kotlin/Jetpack Compose in `native-android`. Platform XML, Gradle Kotlin DSL, and GitHub workflow YAML remain configuration files; the old Capacitor Java/JavaScript tree is isolated and is not compiled into the native module.
