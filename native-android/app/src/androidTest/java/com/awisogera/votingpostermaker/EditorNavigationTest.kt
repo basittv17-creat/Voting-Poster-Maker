@@ -414,18 +414,21 @@ class EditorNavigationTest {
     }
 
     private fun tapDock(label: String) {
-        val dock = bounds("Editor tools")
+        // Scroll and hit-test the actual nested tool strip, not the fixed Back button
+        // or the full dock. This prevents taps landing on partially clipped buttons.
+        val strip = bounds("Editor tool strip")
         fun visible() = nodes().firstOrNull { node ->
             val rect = Rect().also(node::getBoundsInScreen)
-            node.isVisibleToUser && hasLabel(node, label) && dock.contains(rect.centerX(), rect.centerY()) && rect.width() >= 12
+            node.isVisibleToUser && hasLabel(node, label) &&
+                strip.contains(rect.centerX(), rect.centerY()) && rect.width() >= 12
         }
         for (forward in listOf(true, false)) {
-            repeat(8) {
+            repeat(10) {
                 visible()?.let { touch(it, label); return }
-                val start = dock.left + dock.width() * 4 / 5
-                val end = dock.left + dock.width() / 4
-                val y = dock.centerY()
-                if (forward) shell("input swipe $start $y $end $y 230") else shell("input swipe $end $y $start $y 230")
+                val start = strip.left + strip.width() * 4 / 5
+                val end = strip.left + strip.width() / 5
+                val y = strip.centerY()
+                if (forward) shell("input swipe $start $y $end $y 260") else shell("input swipe $end $y $start $y 260")
                 SystemClock.sleep(180)
             }
         }

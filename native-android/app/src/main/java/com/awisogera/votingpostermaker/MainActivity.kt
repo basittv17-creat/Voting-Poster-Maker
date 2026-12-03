@@ -492,7 +492,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) { Text("Back", maxLines = 1) }
                 key(photo.id) {
-                    ToolRow(Modifier.weight(1f)) {
+                    ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }) {
                         Tool("Undo") { dismissPanel(); vm.undo() }
                         Tool("Redo") { dismissPanel(); vm.redo() }
                         Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
@@ -515,7 +515,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         Tool("Layer options") { openPanel("Selection") }
                     }
                 }
-            } else ToolRow(Modifier.weight(1f)) {
+            } else ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }) {
                 document.layers.filter { it.slot != null }.forEach { photoLayer ->
                     Tool(photoLayer.slot ?: "Photo") {
                         vm.select(photoLayer.id)
