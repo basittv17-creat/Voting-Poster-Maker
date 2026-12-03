@@ -210,6 +210,16 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
     }
 
     private fun drawDecorativeFrame(canvas: Canvas, style: String, box: RectF) {
+        when (style) {
+            "tagda_royal_clash" -> {
+                drawTagdaFrame(canvas, box, neon = false)
+                return
+            }
+            "tagda_neon_battle" -> {
+                drawTagdaFrame(canvas, box, neon = true)
+                return
+            }
+        }
         val preset = decorativeFramePresets.firstOrNull { it.style == style } ?: return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val outer = RectF(box).apply { inset(18f, 18f) }
@@ -238,6 +248,222 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
         paint.color = preset.primary.toInt()
         canvas.drawRoundRect(RectF(-118f, outer.top - 4f, 118f, outer.top + 15f), 10f, 10f, paint)
         canvas.drawRoundRect(RectF(-118f, outer.bottom - 15f, 118f, outer.bottom + 4f), 10f, 10f, paint)
+    }
+
+    /** Two dedicated Tagda Muqabla vector frames. The portraits stay editable underneath. */
+    private fun drawTagdaFrame(canvas: Canvas, box: RectF, neon: Boolean) {
+        val width = box.width()
+        val height = box.height()
+        val left = box.left
+        val top = box.top
+        val gold = 0xffffd45f.toInt()
+        val paleGold = 0xfffff0b8.toInt()
+        val dark = 0xff160d20.toInt()
+        val red = if (neon) 0xffc12887.toInt() else 0xffc9233c.toInt()
+        val blue = if (neon) 0xff008c83.toInt() else 0xff175bc5.toInt()
+        val cyan = if (neon) 0xff55eaff.toInt() else gold
+        val violet = if (neon) 0xffa155ff.toInt() else 0xffa65b10.toInt()
+        val metalColors = if (neon) {
+            intArrayOf(0xff172450.toInt(), 0xff40cfff.toInt(), 0xfff0faff.toInt(), 0xffa155ff.toInt())
+        } else {
+            intArrayOf(0xff392000.toInt(), gold, paleGold, 0xffa65b10.toInt())
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
+        fun path(points: List<Pair<Float, Float>>): Path = Path().apply {
+            points.forEachIndexed { index, point ->
+                if (index == 0) moveTo(point.first, point.second)
+                else lineTo(point.first, point.second)
+            }
+            close()
+        }
+        fun cutRect(rect: RectF, cut: Float): Path = path(listOf(
+            rect.left + cut to rect.top,
+            rect.right - cut to rect.top,
+            rect.right to rect.top + cut,
+            rect.right to rect.bottom - cut,
+            rect.right - cut to rect.bottom,
+            rect.left + cut to rect.bottom,
+            rect.left to rect.bottom - cut,
+            rect.left to rect.top + cut,
+        ))
+        fun drawSpark(x: Float, y: Float, radius: Float, color: Int) {
+            val spark = path(listOf(
+                x to y - radius, x + radius * .18f to y - radius * .18f,
+                x + radius to y, x + radius * .18f to y + radius * .18f,
+                x to y + radius, x - radius * .18f to y + radius * .18f,
+                x - radius to y, x - radius * .18f to y - radius * .18f,
+            ))
+            paint.style = Paint.Style.FILL
+            paint.shader = null
+            paint.color = color
+            paint.setShadowLayer(radius * 1.4f, 0f, 0f, color)
+            canvas.drawPath(spark, paint)
+            paint.clearShadowLayer()
+        }
+        fun drawMedallion(x: Float, y: Float, label: String, accent: Int) {
+            paint.shader = RadialGradient(x - 12f, y - 14f, 82f,
+                intArrayOf(0xff46516a.toInt(), accent, dark), null, Shader.TileMode.CLAMP)
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(x, y, 72f, paint)
+            paint.shader = null
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 11f
+            paint.color = gold
+            canvas.drawCircle(x, y, 72f, paint)
+            paint.strokeWidth = 3f
+            paint.color = paleGold
+            canvas.drawCircle(x, y, 58f, paint)
+            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textAlign = Paint.Align.CENTER
+                textSize = 67f
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                setShadowLayer(4f, 1f, 2f, Color.BLACK)
+            }
+            canvas.drawText(label, x, y + 23f, labelPaint)
+            labelPaint.clearShadowLayer()
+        }
+
+        val outer = RectF(box).apply { inset(width * .018f, height * .022f) }
+        paint.shader = LinearGradient(outer.left, outer.top, outer.right, outer.bottom,
+            metalColors, null, Shader.TileMode.CLAMP)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = if (neon) 19f else 17f
+        paint.setShadowLayer(if (neon) 24f else 16f, 0f, 0f, cyan)
+        canvas.drawRoundRect(outer, 36f, 36f, paint)
+        paint.clearShadowLayer()
+        paint.shader = null
+        paint.strokeWidth = 5f
+        paint.color = dark
+        canvas.drawRoundRect(RectF(box).apply { inset(width * .047f, height * .052f) }, 25f, 25f, paint)
+
+        val panelTop = top + height * .075f
+        val panelBottom = top + height * .815f
+        val panels = listOf(
+            RectF(left + width * .058f, panelTop, left + width * .475f, panelBottom),
+            RectF(left + width * .525f, panelTop, left + width * .942f, panelBottom),
+        )
+        panels.forEachIndexed { index, panel ->
+            val accent = if (index == 0) red else blue
+            val outline = cutRect(panel, 36f)
+            paint.shader = LinearGradient(panel.left, panel.top, panel.right, panel.bottom,
+                intArrayOf(accent, dark, if (neon) cyan else gold), null, Shader.TileMode.CLAMP)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = if (neon) 24f else 20f
+            paint.setShadowLayer(if (neon) 22f else 12f, 0f, 0f, accent)
+            canvas.drawPath(outline, paint)
+            paint.clearShadowLayer()
+            paint.shader = null
+            paint.strokeWidth = 5f
+            paint.color = if (neon) cyan else paleGold
+            canvas.drawPath(outline, paint)
+            val inner = RectF(panel).apply { inset(20f, 20f) }
+            paint.color = accent
+            paint.strokeWidth = 3f
+            canvas.drawRoundRect(inner, 18f, 18f, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = accent
+            val ribbon = path(listOf(
+                panel.left + 18f to panel.top + 30f,
+                panel.left + width * .13f to panel.top + 30f,
+                panel.left + width * .16f to panel.top + 52f,
+                panel.left + 18f to panel.top + 52f,
+            ))
+            canvas.drawPath(ribbon, paint)
+            drawSpark(panel.left + 24f, panel.top + 23f, 13f, cyan)
+            drawSpark(panel.right - 24f, panel.bottom - 24f, 13f, gold)
+        }
+
+        // Center divider and the VS shield between the two portrait slots.
+        paint.shader = LinearGradient(0f, panelTop, 0f, panelBottom,
+            intArrayOf(violet, cyan, violet), null, Shader.TileMode.CLAMP)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 10f
+        canvas.drawLine(box.centerX(), panelTop + 20f, box.centerX(), panelBottom - 20f, paint)
+        paint.shader = null
+        val cx = box.centerX()
+        val cy = top + height * .43f
+        val shield = path(listOf(
+            cx to cy - 74f, cx + 52f to cy - 43f, cx + 43f to cy + 37f,
+            cx to cy + 75f, cx - 43f to cy + 37f, cx - 52f to cy - 43f,
+        ))
+        paint.shader = LinearGradient(cx - 50f, cy - 70f, cx + 50f, cy + 70f,
+            metalColors, null, Shader.TileMode.CLAMP)
+        paint.style = Paint.Style.FILL
+        canvas.drawPath(shield, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 6f
+        paint.color = dark
+        canvas.drawPath(shield, paint)
+        val vsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = dark
+            textAlign = Paint.Align.CENTER
+            textSize = 48f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        }
+        canvas.drawText("VS", cx, cy + 17f, vsPaint)
+
+        // Bottom nameplate, flanked by A/B medallions and a small crown/lightning motif.
+        val plate = path(listOf(
+            left + width * .27f to top + height * .795f,
+            left + width * .73f to top + height * .795f,
+            left + width * .80f to top + height * .865f,
+            left + width * .73f to top + height * .965f,
+            left + width * .27f to top + height * .965f,
+            left + width * .20f to top + height * .865f,
+        ))
+        paint.shader = LinearGradient(0f, top + height * .80f, 0f, top + height * .97f,
+            intArrayOf(dark, violet, dark), null, Shader.TileMode.CLAMP)
+        paint.style = Paint.Style.FILL
+        canvas.drawPath(plate, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 10f
+        paint.color = cyan
+        canvas.drawPath(plate, paint)
+        paint.strokeWidth = 3f
+        paint.color = paleGold
+        canvas.drawPath(plate, paint)
+        drawMedallion(left + width * .17f, top + height * .885f, "A", red)
+        drawMedallion(left + width * .83f, top + height * .885f, "B", blue)
+
+        val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            color = Color.WHITE
+            setShadowLayer(5f, 0f, 2f, Color.BLACK)
+        }
+        title.textSize = 44f
+        title.style = Paint.Style.STROKE
+        title.strokeWidth = 8f
+        title.color = dark
+        canvas.drawText("TAGDA", cx, top + height * .865f, title)
+        title.style = Paint.Style.FILL
+        title.color = if (neon) cyan else paleGold
+        canvas.drawText("TAGDA", cx, top + height * .865f, title)
+        title.textSize = 26f
+        title.style = Paint.Style.STROKE
+        title.strokeWidth = 5f
+        title.color = dark
+        canvas.drawText("MUQABLA", cx, top + height * .932f, title)
+        title.style = Paint.Style.FILL
+        title.color = Color.WHITE
+        canvas.drawText("MUQABLA", cx, top + height * .932f, title)
+        title.clearShadowLayer()
+
+        val topLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            textSize = 25f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            color = cyan
+        }
+        canvas.drawText(if (neon) "NEON BATTLE" else "ROYAL CLASH",
+            cx, top + height * .045f, topLabel)
+        drawSpark(left + width * .045f, top + height * .035f, 15f, cyan)
+        drawSpark(left + width * .955f, top + height * .035f, 15f, gold)
+        drawSpark(left + width * .045f, top + height * .965f, 15f, gold)
+        drawSpark(left + width * .955f, top + height * .965f, 15f, cyan)
     }
 
     private fun filter(layer: PosterLayer): ColorMatrixColorFilter {
