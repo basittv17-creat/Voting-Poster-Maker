@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 enum class ExportFormat(val extension: String, val mime: String, val format: Bitmap.CompressFormat) {
@@ -22,8 +24,11 @@ enum class ExportFormat(val extension: String, val mime: String, val format: Bit
 
 class PosterExport(private val context: Context, private val renderer: PosterRenderer) {
     suspend fun render(document: PosterDocument, edge: Int, format: ExportFormat): File = withContext(Dispatchers.IO) {
+        require(document.width > 0 && document.height > 0) { "The canvas size is invalid." }
+        require(edge in 1..8192) { "Choose an export size between 1 and 8192 pixels." }
         val bitmaps = mutableMapOf<String, Bitmap>()
         val folder = File(context.cacheDir, "exports").apply { mkdirs() }
+        cleanupExpiredExports(folder)
         val output = File(folder, "Voting-Poster-Maker-${UUID.randomUUID()}.${format.extension}")
         try {
             val ratio = edge.toFloat() / maxOf(document.width, document.height)
@@ -32,12 +37,30 @@ class PosterExport(private val context: Context, private val renderer: PosterRen
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             try {
                 val keys = renderer.keys(document)
-                val decodeLimit = minOf(edge, kotlin.math.sqrt(12_000_000.0 / keys.size.coerceAtLeast(1)).toInt())
-                keys.forEach { key -> bitmaps[key] = requireNotNull(renderer.load(key, decodeLimit)) { "A poster asset is missing." } }
+                val decodeLimit = min(
+                    edge,
+                    kotlin.math.sqrt(12_000_000.0 / keys.size.coerceAtLeast(1)).toInt().coerceAtLeast(1),
+                ).coerceAtLeast(1)
+                keys.forEach { key ->
+                    bitmaps[key] = requireNotNull(renderer.load(key, decodeLimit)) { "A poster asset is missing." }
+                }
+
                 val canvas = Canvas(bitmap)
                 if (format == ExportFormat.JPEG) canvas.drawColor(Color.WHITE)
-                canvas.scale(width / 1200f, height / 900f)
-                renderer.draw(canvas, document, bitmaps, editing = false)
+                renderer.drawBackdrop(canvas, document.background, RectF(0f, 0f, width.toFloat(), height.toFloat()), bitmaps)
+
+                // The design's logical 4:3 coordinate system is fitted uniformly into the
+                // selected output aspect ratio. Extra canvas area uses the chosen backdrop;
+                // circles, text and frames are never stretched when the canvas preset changes.
+                val designScale = min(width / 1200f, height / 900f)
+                val designWidth = 1200f * designScale
+                val designHeight = 900f * designScale
+                canvas.save()
+                canvas.translate((width - designWidth) / 2f, (height - designHeight) / 2f)
+                canvas.scale(designScale, designScale)
+                renderer.draw(canvas, document, bitmaps, editing = false, drawBackground = false)
+                canvas.restore()
+
                 output.outputStream().use { check(bitmap.compress(format.format, 94, it)) }
             } finally {
                 bitmap.recycle()
@@ -47,11 +70,19 @@ class PosterExport(private val context: Context, private val renderer: PosterRen
             output.delete()
             throw failure
         } finally {
-            bitmaps.values.forEach(Bitmap::recycle)
+            bitmaps.values.forEach { if (!it.isRecycled) it.recycle() }
         }
     }
 
-    fun shareUri(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    private fun cleanupExpiredExports(folder: File) {
+        val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+        folder.listFiles()?.forEach { file ->
+            if (file.isFile && file.lastModified() < cutoff) file.delete()
+        }
+    }
+
+    fun shareUri(file: File): Uri =
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
     suspend fun copyTo(file: File, uri: Uri) = withContext(Dispatchers.IO) {
         requireNotNull(context.contentResolver.openOutputStream(uri)).use { output ->

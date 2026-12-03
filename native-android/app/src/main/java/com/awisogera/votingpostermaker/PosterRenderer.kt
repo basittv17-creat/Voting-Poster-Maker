@@ -23,8 +23,9 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         decode(bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val safeMaxEdge = maxEdge.coerceAtLeast(1)
         var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / sample > maxEdge) sample *= 2
+        while (max(bounds.outWidth, bounds.outHeight) / sample > safeMaxEdge) sample *= 2
         val bitmap = decode(BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         if (bundled) return bitmap
         val orientation = runCatching { ExifInterface(store.asset(key)).getAttributeInt(
@@ -54,11 +55,22 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
         }
     }.distinct()
 
-    fun draw(canvas: Canvas, document: PosterDocument, bitmaps: Map<String, Bitmap>, editing: Boolean, checkerboardLayer: String? = null) {
+    fun drawBackdrop(canvas: Canvas, background: Backdrop, box: RectF, bitmaps: Map<String, Bitmap>) {
+        backdrop(canvas, background, box, bitmaps)
+    }
+
+    fun draw(
+        canvas: Canvas,
+        document: PosterDocument,
+        bitmaps: Map<String, Bitmap>,
+        editing: Boolean,
+        checkerboardLayer: String? = null,
+        drawBackground: Boolean = true,
+    ) {
         val outer = canvas.save()
         val area = RectF(0f, 0f, 1200f, 900f)
         canvas.clipRect(area)
-        backdrop(canvas, document.background, area, bitmaps)
+        if (drawBackground) backdrop(canvas, document.background, area, bitmaps)
         document.layers.filter { it.visible }.forEach { layer ->
             val save = canvas.save()
             canvas.translate(layer.x, layer.y)
