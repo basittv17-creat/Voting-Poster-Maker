@@ -329,7 +329,10 @@ class EditorNavigationTest {
 
     private fun hasLabel(node: AccessibilityNodeInfo, label: String): Boolean {
         val text = node.text?.toString().orEmpty()
-        return text == label || text.startsWith("$label,") || text.startsWith("$label\n")
+        val description = node.contentDescription?.toString().orEmpty()
+        return listOf(text, description).any {
+            it == label || it.startsWith("$label,") || it.startsWith("$label\n")
+        }
     }
 
     private fun awaitNode(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
@@ -429,7 +432,13 @@ class EditorNavigationTest {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
         assertTrue("No visible touch bounds for $label", !bounds.isEmpty)
+        if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            SystemClock.sleep(120)
+            return
+        }
         shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
     private fun back() = shell("input keyevent KEYCODE_BACK")
