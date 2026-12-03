@@ -407,14 +407,29 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                                             }
                                         }
                                     }
+                                    Text("Modern text styles")
+                                    ToolRow {
+                                        modernTextPresets.forEach { preset ->
+                                            Tool(preset.title) {
+                                                vm.layer(textLayer.id, preset::applyTo)
+                                                panel = "Selection"
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             "Frame" -> if (document.mode == PosterMode.VOTING) {
                                 Text("Apply an original voting frame without losing photos, text or stickers.")
                                 ToolRow {
-                                    Tool("No frame") { vm.edit { it.switchVotingFrame(null) } }
+                                    Tool("No frame") { vm.edit { it.switchVotingFrame(null).removeDecorativeFrame() } }
                                     Tool("Green & Gold") { vm.edit { it.switchVotingFrame("green_gold") } }
                                     Tool("Tagda Muqabla #1") { vm.edit { it.switchVotingFrame("tagda_muqabla") } }
+                                }
+                                Text("Modern frames")
+                                ToolRow {
+                                    decorativeFramePresets.forEach { preset ->
+                                        Tool(preset.title) { vm.edit { it.applyDecorativeFrame(preset.style) } }
+                                    }
                                 }
                             }
                             "VS Styles" -> VsTools(document, vm)
@@ -532,5 +547,9 @@ fun ToolRow(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 fun Tool(label: String, action: () -> Unit) {
-    OutlinedButton(onClick = action, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(label) }
+    OutlinedButton(
+        onClick = action,
+        modifier = Modifier.semantics { contentDescription = label },
+        contentPadding = PaddingValues(horizontal = 12.dp),
+    ) { Text(label) }
 }
