@@ -131,9 +131,13 @@ class EditorNavigationTest {
 
                     val (startX, startY) = centerOnCanvas(layer)
                     Log.i("VPM_GESTURE", "Test drag ${layer.name} at ($startX,$startY)")
-                    dragOnCanvas(scenario, startX, startY, 64)
+                    // Keep the two fingers inside the poster for the pinch that follows.
+                    val deltaX = if (layer.slot == "A") 64 else -24
+                    dragOnCanvas(scenario, startX, startY, deltaX)
                     val moved = try {
-                        persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
+                        persisted(store, seeded.id) { doc ->
+                            doc.selectedId == layer.id && (doc.selected!!.x - layer.x) * deltaX > 0f
+                        }
                     } catch (failure: AssertionError) {
                         capture("navigation-failure.png")
                         throw failure
