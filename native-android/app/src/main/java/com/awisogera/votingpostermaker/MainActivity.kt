@@ -617,12 +617,12 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
                 }
                 ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
+                        if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
                         photoToolSections.take(2).forEach { label -> Tool(label) { openPanel("Tool: $label") } }
                         Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
                             dismissPanel()
                             pick(photo.id)
                         }
-                        if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
                         Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
                         Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
                         Tool("Backgrounds") { openPanel("Photo Background") }

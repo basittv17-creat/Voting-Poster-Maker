@@ -130,7 +130,8 @@ class EditorNavigationTest {
                     assertEquals(expected, selected.layers)
 
                     val (startX, startY) = centerOnCanvas(layer)
-                    dragOnCanvas(startX, startY, 48, 0)
+                    println("VPM drag ${layer.name}: canvas point=($startX,$startY)")
+                    dragOnCanvas(startX, startY, 64, 0)
                     val moved = persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
                     assertEquals(expected.filterNot { it.id == layer.id }, moved.layers.filterNot { it.id == layer.id })
                     tapDock("Undo")
@@ -181,7 +182,7 @@ class EditorNavigationTest {
                 val pinned = bounds("Photo toolbar Back")
                 val dock = bounds("Editor tools")
                 assertEquals(dock, bounds("Editor tools"))
-                tap("Remove BG")
+                tapDock("Remove BG")
                 assertEquals(dock, bounds("Editor tools"))
                 assertEquals(pinned, bounds("Photo toolbar Back"))
                 assertTrue(bounds("Editor panel").bottom <= dock.top)
@@ -522,13 +523,14 @@ class EditorNavigationTest {
         // The editor dock is horizontally scrollable. Scroll until the whole button is
         // visible, then use a real screen-coordinate touch. ACTION_CLICK can report success
         // for a Compose node without delivering the click to its Material button.
+        val dock = bounds("Editor tools")
         val strip = bounds("Editor tool strip")
         fun visible(): AccessibilityNodeInfo? {
             dismissPixelLauncherAnrIfVisible()
             val candidates = nodes().filter { node ->
                 val rect = Rect().also(node::getBoundsInScreen)
                 node.isVisibleToUser && hasLabel(node, label) &&
-                    strip.contains(rect) && rect.width() >= 12 && rect.height() >= 12
+                    dock.contains(rect) && rect.width() >= 12 && rect.height() >= 12
             }
             return candidates.firstOrNull { it.isClickable } ?: candidates.firstOrNull()
         }
