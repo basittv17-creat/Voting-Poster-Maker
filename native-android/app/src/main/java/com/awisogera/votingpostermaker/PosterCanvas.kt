@@ -79,7 +79,7 @@ fun PosterCanvas(
     ) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            val ratio = min(size.width / document.width, size.height / document.height)
+            val ratio = min(size.width.toFloat() / document.width, size.height.toFloat() / document.height)
             if (ratio <= 0f) return@awaitEachGesture
 
             val baseViewportWidth = document.width * ratio
