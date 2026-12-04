@@ -101,7 +101,7 @@ fun PosterCanvas(
             )
             val onPoster = point.x in 0f..1200f && point.y in 0f..900f
             val layer = if (!moveCanvas && onPoster) liveDocument.hit(point.x, point.y) else null
-            if (BuildConfig.DEBUG) Log.d("VPM_GESTURE", "down screen=${down.position} design=${point.x},${point.y} onPoster=$onPoster hit=${layer?.name} enabled=$inputEnabled moveCanvas=$moveCanvas")
+            if (BuildConfig.DEBUG) Log.i("VPM_GESTURE", "down screen=${down.position} design=${point.x},${point.y} onPoster=$onPoster hit=${layer?.name} enabled=$inputEnabled moveCanvas=$moveCanvas")
             var moved = false
             var travel = Offset.Zero
             var gestureZoom = liveZoom

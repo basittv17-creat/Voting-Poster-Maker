@@ -132,7 +132,12 @@ class EditorNavigationTest {
                     val (startX, startY) = centerOnCanvas(layer)
                     Log.i("VPM_GESTURE", "Test drag ${layer.name} at ($startX,$startY)")
                     dragOnCanvas(scenario, startX, startY, 64)
-                    val moved = persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
+                    val moved = try {
+                        persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
+                    } catch (failure: AssertionError) {
+                        capture("navigation-failure.png")
+                        throw failure
+                    }
                     assertEquals(expected.filterNot { it.id == layer.id }, moved.layers.filterNot { it.id == layer.id })
                     tapDock("Undo")
                     persisted(store, seeded.id) { it.layers == expected }
@@ -305,6 +310,10 @@ class EditorNavigationTest {
                                     awaitText("Photo mask")
                                     tapDock("Photo Border")
                                     awaitText("Border color")
+                                    tapInPanel("Close")
+                                    awaitCondition("Photo border panel did not close") {
+                                        nodes().none { hasLabel(it, "Border color") }
+                                    }
                                 }
                             } finally {
                                 resolver.delete(fixture, null, null)
@@ -339,7 +348,10 @@ class EditorNavigationTest {
                 val screenOrigin = IntArray(2)
                 activity.window.decorView.getLocationOnScreen(screenOrigin)
                 event.offsetLocation(-screenOrigin[0].toFloat(), -screenOrigin[1].toFloat())
-                activity.dispatchTouchEvent(event)
+                val handled = activity.dispatchTouchEvent(event)
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    Log.i("VPM_GESTURE", "Window received gesture: x=${event.x}, y=${event.y}, handled=$handled")
+                }
             }
         } finally {
             event.recycle()

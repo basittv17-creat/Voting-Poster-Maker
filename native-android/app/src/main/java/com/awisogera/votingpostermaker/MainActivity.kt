@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -617,13 +618,14 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
                 }
                 ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
-                        Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
+                        val photoAction = if (photo.asset == null) "Add" else "Replace"
+                        CompactTool(photoAction, "$photoAction photo") {
                             dismissPanel()
                             pick(photo.id)
                         }
-                        Tool("Mask", "Photo Mask") { openPanel("Tool: Photo Mask") }
-                        Tool("Border", "Photo Border") { openPanel("Tool: Photo Border") }
-                        if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
+                        if (photo.asset != null) CompactTool("Remove BG", "Remove BG") { openPanel("Remove BG") }
+                        CompactTool("Mask", "Photo Mask") { openPanel("Tool: Photo Mask") }
+                        CompactTool("Border", "Photo Border") { openPanel("Tool: Photo Border") }
                         Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
                         Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
                         Tool("Backgrounds") { openPanel("Photo Background") }
@@ -732,13 +734,17 @@ fun ToolRow(
 }
 
 @Composable
-fun Tool(label: String, action: () -> Unit) = Tool(label, label, action)
+fun Tool(label: String, action: () -> Unit) = ToolButton(label, label, 12.dp, action)
 
 @Composable
-private fun Tool(label: String, description: String, action: () -> Unit) {
+private fun CompactTool(label: String, description: String, action: () -> Unit) =
+    ToolButton(label, description, 5.dp, action)
+
+@Composable
+private fun ToolButton(label: String, description: String, horizontalPadding: Dp, action: () -> Unit) {
     OutlinedButton(
         onClick = action,
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
-        contentPadding = PaddingValues(horizontal = 12.dp),
+        contentPadding = PaddingValues(horizontal = horizontalPadding),
     ) { Text(label) }
 }
