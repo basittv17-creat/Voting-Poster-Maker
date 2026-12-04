@@ -130,7 +130,7 @@ class EditorNavigationTest {
                     assertEquals(expected, selected.layers)
 
                     val (startX, startY) = centerOnCanvas(layer)
-                    shell("input swipe $startX $startY ${startX + 32} $startY 400")
+                    dragOnCanvas(startX, startY, 48, 0)
                     val moved = persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
                     assertEquals(expected.filterNot { it.id == layer.id }, moved.layers.filterNot { it.id == layer.id })
                     tapDock("Undo")
@@ -178,8 +178,8 @@ class EditorNavigationTest {
                 tap("My Designs")
                 tap(fixture.title)
                 tap("A")
-                val dock = bounds("Editor tools")
                 val pinned = bounds("Photo toolbar Back")
+                val dock = bounds("Editor tools")
                 assertEquals(dock, bounds("Editor tools"))
                 tap("Remove BG")
                 assertEquals(dock, bounds("Editor tools"))
@@ -341,6 +341,40 @@ class EditorNavigationTest {
         shell("input swipe $startX ${rect.centerY()} $endX ${rect.centerY()} 450")
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         SystemClock.sleep(120)
+    }
+
+    private fun dragOnCanvas(startX: Int, startY: Int, deltaX: Int, deltaY: Int) {
+        val downTime = SystemClock.uptimeMillis()
+        val properties = MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_FINGER
+        }
+        fun send(action: Int, x: Float, y: Float) {
+            val coordinates = MotionEvent.PointerCoords().apply {
+                this.x = x
+                this.y = y
+                pressure = 1f
+                size = .1f
+            }
+            val event = MotionEvent.obtain(
+                downTime, SystemClock.uptimeMillis(), action, 1,
+                arrayOf(properties), arrayOf(coordinates), 0, 0,
+                1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+            )
+            try {
+                assertTrue("Android rejected drag action $action", automation.injectInputEvent(event, true))
+            } finally { event.recycle() }
+            SystemClock.sleep(30)
+        }
+        send(MotionEvent.ACTION_DOWN, startX.toFloat(), startY.toFloat())
+        for (step in 1..8) {
+            send(
+                MotionEvent.ACTION_MOVE,
+                startX + deltaX * step / 8f,
+                startY + deltaY * step / 8f,
+            )
+        }
+        send(MotionEvent.ACTION_UP, (startX + deltaX).toFloat(), (startY + deltaY).toFloat())
     }
 
     private fun pinchAndRotate(centerX: Int, centerY: Int) {

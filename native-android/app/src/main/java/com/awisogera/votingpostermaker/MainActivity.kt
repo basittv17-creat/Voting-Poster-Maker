@@ -618,11 +618,11 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 }
                 ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
                         photoToolSections.take(2).forEach { label -> Tool(label) { openPanel("Tool: $label") } }
-                        if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
                         Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
                             dismissPanel()
                             pick(photo.id)
                         }
+                        if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
                         Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
                         Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
                         Tool("Backgrounds") { openPanel("Photo Background") }
@@ -659,7 +659,6 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
                     Tool("Undo") { dismissPanel(); vm.undo() }
                     Tool("Redo") { dismissPanel(); vm.redo() }
-                    textToolSections.forEach { label -> Tool(label) { openPanel("Tool: $label") } }
                     Tool("Bold") { vm.layer(selected.id) { it.copy(bold = !it.bold) } }
                     Tool("Italic") { vm.layer(selected.id) { it.copy(italic = !it.italic) } }
                     Tool("Underline") { vm.layer(selected.id) { it.copy(underline = !it.underline) } }
@@ -667,6 +666,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     Tool("Auto Fit") { vm.layer(selected.id) { it.copy(autoFitText = !it.autoFitText) } }
                     Tool("Import Font") { pick("font:${selected.id}") }
                     Tool("Reset Text Style") { vm.layer(selected.id) { it.resetTextStyle() } }
+                    textToolSections.forEach { label -> Tool(label) { openPanel("Tool: $label") } }
                     commonToolSections.forEach { label -> Tool(label) { openPanel("Tool: $label") } }
                     Tool("Duplicate") { vm.add(selected.duplicate()); openPanel("Tool: Edit Text") }
                     Tool("Copy layer") { vm.copyLayer(selected) }
