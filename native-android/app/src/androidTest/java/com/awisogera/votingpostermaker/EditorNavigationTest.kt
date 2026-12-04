@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -129,7 +130,7 @@ class EditorNavigationTest {
                     assertEquals(expected, selected.layers)
 
                     val (startX, startY) = centerOnCanvas(layer)
-                    println("VPM drag ${layer.name}: canvas point=($startX,$startY)")
+                    Log.i("VPM_GESTURE", "Test drag ${layer.name} at ($startX,$startY)")
                     dragOnCanvas(startX, startY, 64, 0)
                     val moved = persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
                     assertEquals(expected.filterNot { it.id == layer.id }, moved.layers.filterNot { it.id == layer.id })
@@ -493,25 +494,27 @@ class EditorNavigationTest {
                 it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar $label"
             }?.let { touch(it, label); return }
         }
-        // Compose reports clipped bounds for buttons at a scroll edge. Keep the
-        // tap away from either edge, where it can land on a neighbouring control.
         val strip = bounds("Editor tool strip")
-        val safeBounds = Rect(strip).apply { inset(8, 0) }
         fun visible(): AccessibilityNodeInfo? {
             dismissPixelLauncherAnrIfVisible()
-            val candidates = nodes().filter { node ->
+            return nodes().firstOrNull { node ->
                 val rect = Rect().also(node::getBoundsInScreen)
-                node.isVisibleToUser && hasLabel(node, label) &&
-                    safeBounds.contains(rect.centerX(), rect.centerY()) && rect.width() >= 24 && rect.height() >= 12
+                node.isVisibleToUser && node.isClickable &&
+                    node.contentDescription?.toString() == label &&
+                    Rect.intersects(strip, rect)
             }
-            return candidates.firstOrNull { it.isClickable } ?: candidates.firstOrNull()
+        }
+        fun click(node: AccessibilityNodeInfo) {
+            // A clipped Compose node can report bounds over its neighbour's touch target.
+            // Use the exact button's accessibility action in the horizontally scrolling dock.
+            assertTrue("Dock button did not accept click: $label",
+                node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         }
         for (forward in listOf(true, false)) {
             repeat(12) {
                 visible()?.let { node ->
-                    touch(node, label)
-                    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-                    SystemClock.sleep(300)
+                    click(node)
                     return
                 }
                 val start = if (forward) strip.right - 20 else strip.left + 20
@@ -520,7 +523,7 @@ class EditorNavigationTest {
                 SystemClock.sleep(350)
             }
         }
-        visible()?.let { node -> touch(node, label); return }
+        visible()?.let { node -> click(node); return }
         error("Dock action unavailable: $label")
     }
 
