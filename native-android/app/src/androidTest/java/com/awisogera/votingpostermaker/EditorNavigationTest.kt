@@ -267,18 +267,7 @@ class EditorNavigationTest {
 
                                 println("VPM picker: slot=${slot.slot}, replacement=$index")
                                 if (index == 0) {
-                                    // Moving from A to B must first leave the selected-photo dock.
-                                    // The Compose editor intentionally has one contextual bottom dock.
-                                    val backButton = nodes().firstOrNull {
-                                        it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar Back"
-                                    }
-                                    if (backButton != null) {
-                                        touch(backButton, "Photo toolbar Back")
-                                        awaitCondition("Photo dock did not return to the A/B slot picker") {
-                                            nodes().none { it.isVisibleToUser &&
-                                                it.contentDescription?.toString() == "Photo toolbar Back" }
-                                        }
-                                    }
+                                    leavePhotoToolbar()
                                     tapDock(requireNotNull(slot.slot))
                                 } else tapDock("Replace photo")
                                 val thumbnail = awaitNode("System Photo Picker photo") { node ->
@@ -319,14 +308,7 @@ class EditorNavigationTest {
                                 resolver.delete(fixture, null, null)
                             }
                         }
-                        val photoBack = nodes().firstOrNull {
-                            it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar Back"
-                        }
-                        if (photoBack != null) touch(photoBack, "Photo toolbar Back") else back()
-                        awaitCondition("Photo selection did not clear after leaving its toolbar") {
-                            nodes().none { it.isVisibleToUser &&
-                                it.contentDescription?.toString() == "Photo toolbar Back" }
-                        }
+                        leavePhotoToolbar()
                         persisted(store, draft.id) { it.selectedId == null }
                     }
                     tap("Home")
