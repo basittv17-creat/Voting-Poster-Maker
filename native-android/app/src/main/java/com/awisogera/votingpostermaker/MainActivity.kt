@@ -657,6 +657,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     IconButton(onClick = { dismissPanel(); vm.redo() }, modifier = Modifier.semantics { contentDescription = "Text toolbar Redo" }) { Text("↷") }
                 }
                 ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
+                    Tool("Text Color") { openPanel("Tool: Text Color") }
                     Tool("Undo") { dismissPanel(); vm.undo() }
                     Tool("Redo") { dismissPanel(); vm.redo() }
                     Tool("Bold") { vm.layer(selected.id) { it.copy(bold = !it.bold) } }
@@ -666,7 +667,9 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     Tool("Auto Fit") { vm.layer(selected.id) { it.copy(autoFitText = !it.autoFitText) } }
                     Tool("Import Font") { pick("font:${selected.id}") }
                     Tool("Reset Text Style") { vm.layer(selected.id) { it.resetTextStyle() } }
-                    textToolSections.forEach { label -> Tool(label) { openPanel("Tool: $label") } }
+                    textToolSections.filterNot { it == "Text Color" }.forEach { label ->
+                        Tool(label) { openPanel("Tool: $label") }
+                    }
                     commonToolSections.forEach { label -> Tool(label) { openPanel("Tool: $label") } }
                     Tool("Duplicate") { vm.add(selected.duplicate()); openPanel("Tool: Edit Text") }
                     Tool("Copy layer") { vm.copyLayer(selected) }

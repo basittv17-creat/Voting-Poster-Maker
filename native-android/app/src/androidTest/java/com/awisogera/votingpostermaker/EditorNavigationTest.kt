@@ -73,9 +73,9 @@ class EditorNavigationTest {
             leavePhotoToolbar()
             tapDock("Text")
             awaitText("Edit Text")
-            tapDock("Bold")
             tapDock("Text Color")
             awaitText("Text fill color")
+            tapDock("Bold")
             back()
         }
     }
@@ -493,17 +493,16 @@ class EditorNavigationTest {
                 it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar $label"
             }?.let { touch(it, label); return }
         }
-        // The editor dock is horizontally scrollable. Scroll until the whole button is
-        // visible, then use a real screen-coordinate touch. ACTION_CLICK can report success
-        // for a Compose node without delivering the click to its Material button.
-        val dock = bounds("Editor tools")
+        // Compose reports clipped bounds for buttons at a scroll edge. Keep the
+        // tap away from either edge, where it can land on a neighbouring control.
         val strip = bounds("Editor tool strip")
+        val safeBounds = Rect(strip).apply { inset(8, 0) }
         fun visible(): AccessibilityNodeInfo? {
             dismissPixelLauncherAnrIfVisible()
             val candidates = nodes().filter { node ->
                 val rect = Rect().also(node::getBoundsInScreen)
                 node.isVisibleToUser && hasLabel(node, label) &&
-                    strip.contains(rect) && rect.width() >= 12 && rect.height() >= 12
+                    safeBounds.contains(rect.centerX(), rect.centerY()) && rect.width() >= 24 && rect.height() >= 12
             }
             return candidates.firstOrNull { it.isClickable } ?: candidates.firstOrNull()
         }
