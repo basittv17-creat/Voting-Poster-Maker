@@ -401,7 +401,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
         TextButton(onClick = { openPanel("Export") }) { Text("Export") }
     }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-        val panelHeight = (maxHeight * .55f).coerceAtMost(300.dp)
+        val panelHeight = if (panel == "Drawing") (maxHeight * .85f).coerceAtMost(540.dp) else (maxHeight * .55f).coerceAtMost(300.dp)
         Column(Modifier.fillMaxSize()) {
             PosterCanvas(displayed, vm.renderer, Modifier.weight(1f).fillMaxWidth(),
                 vm = vm, inputEnabled = panel != "Remove BG",
@@ -636,7 +636,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 Tool("Elements") { panel = "Elements" }
                 Tool("Drawing") { panel = "Drawing" }
                 if (document.mode == PosterMode.VOTING) {
-                    Tool("Frame") { panel = "Frame" }
+                    if (document.layers.none { it.slot in listOf("C", "D") }) Tool("Frame") { panel = "Frame" }
                     Tool("VS Styles") { panel = "VS Styles" }
                     Tool("Swap A/B photos") { vm.edit { it.swapVotingPhotos() } }
                 }

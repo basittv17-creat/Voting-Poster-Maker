@@ -62,6 +62,17 @@ class OfflinePosterTest {
                         try {
                             val share = exporter.shareUri(file)
                             assertEquals(format.mime, context.contentResolver.getType(share))
+                            if (format == ExportFormat.PDF) {
+                                context.contentResolver.openFileDescriptor(share, "r")!!.use { descriptor ->
+                                    android.graphics.pdf.PdfRenderer(descriptor).use { pdf ->
+                                        assertEquals(1, pdf.pageCount)
+                                        pdf.openPage(0).use { page ->
+                                            assertTrue(page.width > 0 && page.height > 0)
+                                        }
+                                    }
+                                }
+                                continue
+                            }
                             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                             requireNotNull(context.contentResolver.openInputStream(share)).use {
                                 BitmapFactory.decodeStream(it, null, bounds)

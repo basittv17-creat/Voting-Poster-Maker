@@ -375,11 +375,48 @@ class PosterDocumentTest {
     @Test fun expandedNativeTemplateGalleryHasUniqueVotingAndSingleDesigns() {
         val voting = templates(PosterMode.VOTING)
         val single = templates(PosterMode.SINGLE)
-        assertEquals(10, voting.size)
-        assertEquals(8, single.size)
+        assertEquals(17, voting.size)
+        assertEquals(10, single.size)
         assertEquals(voting.size, voting.map { it.name }.distinct().size)
         assertEquals(single.size, single.map { it.name }.distinct().size)
         assertTrue(voting.first { it.name == "Royal Gold Faceoff" }.defaultCompetitionLayout)
         assertEquals("MAKE IT COUNT", single.first { it.name == "Ocean Blue Announcement" }.title)
+    }
+
+    @Test fun premiumFieldsRoundTripAndTextResetClearsNewEffects() {
+        val layer = PosterLayer(kind = LayerKind.TEXT, name = "Text", text = "اردو",
+            outerStroke = 8f, extrusion = 12f, backdrop = Backdrop(0xff001122, 0xff334455, angle = 90f, radial = true, middle = 0xff445566))
+        assertEquals(layer, Json.decodeFromString<PosterLayer>(Json.encodeToString(layer)))
+        assertEquals(0f, layer.resetTextStyle().outerStroke, 0f)
+        assertEquals(0f, layer.resetTextStyle().extrusion, 0f)
+        val drawing = layer.copy(kind = LayerKind.SHAPE, style = "Freehand", drawing =
+            listOf(DrawingStroke(listOf(DrawingPoint(1f, 2f), DrawingPoint(3f, 4f)), 0xffffffff, 10f)))
+        assertEquals(drawing, Json.decodeFromString<PosterLayer>(Json.encodeToString(drawing)))
+    }
+
+    @Test fun swappingPhotosPreservesSlotsAndKeepsCutoutsWithTheirOriginal() {
+        val original = templates(PosterMode.VOTING).first().create(PosterMode.VOTING)
+        val a = original.layers.first { it.slot == "A" }
+        val b = original.layers.first { it.slot == "B" }
+        val populated = original.updateLayer(a.id) { it.copy(asset = "a", cutout = "a-mask") }
+            .updateLayer(b.id) { it.copy(asset = "b", cropZoom = 2f) }
+        val swapped = populated.swapVotingPhotos()
+        assertEquals("b", swapped.layers.first { it.id == a.id }.asset)
+        assertEquals("a-mask", swapped.layers.first { it.id == b.id }.cutout)
+        assertEquals(a.x, swapped.layers.first { it.id == a.id }.x, 0f)
+        assertEquals(populated, swapped.swapVotingPhotos())
+    }
+
+    @Test fun multiCandidateLayoutsHaveIndependentSlotsAndResetPositions() {
+        for ((name, count) in listOf("Triple Competition" to 3, "Four-Way Competition" to 4)) {
+            val document = templates(PosterMode.VOTING).first { it.name == name }.create(PosterMode.VOTING)
+            val photos = document.layers.filter { it.kind == LayerKind.PHOTO }
+            assertEquals(count, photos.size)
+            assertEquals(count, photos.map { it.slot }.distinct().size)
+            for (photo in photos) {
+                val moved = document.updateLayer(photo.id) { it.copy(x = 600f, y = 200f) }
+                assertEquals(photo, moved.resetPhotoToSlot(photo.id).layers.first { it.id == photo.id })
+            }
+        }
     }
 }

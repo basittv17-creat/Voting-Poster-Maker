@@ -86,6 +86,8 @@ data class PosterLayer(
     val extrusionColor: Long = 0xff4b3215,
     val photoMask: String = "Rectangle",
     val drawing: List<DrawingStroke> = emptyList(),
+    val slotHomeX: Float? = null,
+    val slotHomeY: Float? = null,
 ) {
     /** Render a case-transformed copy without changing the text saved by the user. */
     fun displayText(): String = when (textCase) {
@@ -232,7 +234,7 @@ data class PosterDocument(
     /** Change the exact legacy frame without deleting either portrait or its edits.
      *  Keeps layer IDs, masks, text, stickers and other user-created objects intact. */
     fun switchVotingFrame(style: String?): PosterDocument {
-        if (mode != PosterMode.VOTING || style !in setOf(null, "green_gold", "tagda_muqabla")) return this
+        if (mode != PosterMode.VOTING || style !in setOf(null, "green_gold", "tagda_muqabla") || layers.any { it.slot in listOf("C", "D") }) return this
         val previous = layers.firstOrNull { it.kind == LayerKind.FRAME &&
             it.style in setOf("green_gold", "tagda_muqabla") }?.style
         if (previous == style) return this
@@ -311,7 +313,7 @@ data class PosterDocument(
         val usesLegacyFrame = layers.any { it.kind == LayerKind.FRAME && it.style in setOf("green_gold", "tagda_muqabla") }
         return updateLayer(id) { layer ->
             if (layer.kind != LayerKind.PHOTO) layer else {
-                val originalCenter = when (layer.slot) {
+                val originalCenter = if (layer.slotHomeX != null && layer.slotHomeY != null) layer.slotHomeX to layer.slotHomeY else when (layer.slot) {
                     "A" -> (if (usesLegacyFrame) 320f else 310f) to (if (usesLegacyFrame) 410f else 430f)
                     "B" -> (if (usesLegacyFrame) 880f else 890f) to (if (usesLegacyFrame) 410f else 430f)
                     "Primary" -> 600f to 430f
@@ -329,8 +331,10 @@ data class PosterTemplate(
     val frame: String? = null,
     val title: String? = null,
     val defaultCompetitionLayout: Boolean = false,
+    val layout: String = "",
 ) {
     fun create(mode: PosterMode): PosterDocument {
+        if (layout.isNotEmpty()) return createPremium(mode)
         val photos = if (mode == PosterMode.VOTING) listOf(
             photo("A", if (frame == null) 310f else 320f, 500f),
             photo("B", if (frame == null) 890f else 880f, 500f)
@@ -399,6 +403,67 @@ data class PosterTemplate(
         )
     }
 
+    private fun createPremium(mode: PosterMode): PosterDocument {
+        val items = mutableListOf<PosterLayer>()
+        val gold = 0xffffd166
+        fun text(name: String, value: String, x: Float, y: Float, w: Float, h: Float, size: Float, plate: Boolean = false) =
+            PosterLayer(kind = LayerKind.TEXT, name = name, text = value, x = x, y = y, width = w, height = h,
+                fontSize = size, bold = true, autoFitText = true, color = 0xffffffff, stroke = 2f, strokeColor = 0xff101827,
+                backdrop = if (plate) Backdrop(0xff1d2946, 0xff101827) else Backdrop(), textBackgroundRadius = 16f)
+        fun portrait(slot: String, x: Float, y: Float, w: Float, h: Float, mask: String) =
+            PosterLayer(kind = LayerKind.PHOTO, name = "$slot photo", slot = slot, x = x, y = y, width = w, height = h,
+                slotHomeX = x, slotHomeY = y, photoMask = mask, stroke = 5f, strokeColor = gold)
+        fun bar(x: Float, y: Float, w: Float, h: Float, color: Long) =
+            PosterLayer(kind = LayerKind.SHAPE, name = "Decorative bar", x = x, y = y, width = w, height = h, style = "Rounded", color = color)
+        items += text("Headline", title ?: name.uppercase(Locale.ROOT), 600f, 82f, 1080f, 125f, 72f)
+        when (layout) {
+            "triple", "four" -> {
+                val count = if (layout == "triple") 3 else 4
+                val cell = 1120f / count
+                repeat(count) { index ->
+                    val x = 40f + cell * (index + .5f)
+                    val slot = ('A' + index).toString()
+                    items += portrait(slot, x, 420f, cell - 22f, 450f, "Rounded")
+                    items += text("$slot nameplate", "Candidate $slot", x, 705f, cell - 18f, 80f, 36f, true)
+                }
+                items += text("Footer", "COMPARE • CHOOSE", 600f, 825f, 1000f, 85f, 44f)
+            }
+            "result" -> {
+                for ((index, slot) in listOf("A", "B").withIndex()) {
+                    val y = 310f + 300f * index
+                    items += portrait(slot, 245f, y, 320f, 245f, "Rounded")
+                    items += text("$slot nameplate", "Candidate $slot", 775f, y - 68f, 650f, 75f, 48f, true)
+                    items += text("$slot percentage", "— %", 775f, y + 35f, 650f, 110f, 76f)
+                }
+                items += text("Footer", "ENTER VERIFIED RESULTS", 600f, 830f, 1080f, 70f, 38f)
+            }
+            "winner" -> {
+                items += portrait("Primary", 600f, 430f, 460f, 510f, "Oval")
+                items += text("Award", "★ WINNER ★", 600f, 735f, 1000f, 100f, 72f, true)
+                items += text("Name", "Name here", 600f, 840f, 1000f, 85f, 50f)
+            }
+            "spotlight" -> {
+                items += portrait("Primary", 350f, 490f, 550f, 590f, "Shield")
+                items += bar(850f, 340f, 360f, 15f, gold)
+                items += text("Name", "YOUR NAME", 850f, 450f, 420f, 180f, 64f)
+                items += text("Details", "Add details", 850f, 680f, 420f, 200f, 44f, true)
+            }
+            else -> {
+                val mask = if (layout == "arena") "Shield" else if (layout == "diamond") "Oval" else "Rounded"
+                items += portrait("A", 295f, 450f, 460f, 530f, mask)
+                items += portrait("B", 905f, 450f, 460f, 530f, mask)
+                items += PosterLayer(kind = LayerKind.VS, name = "VS", text = "VS", x = 600f, y = 450f,
+                    width = 170f, height = 135f, color = 0xffffffff, accent = gold, strokeColor = 0xff292a55, bold = true)
+                items += text("A nameplate", "Candidate A", 295f, 780f, 480f, 90f, 48f, true)
+                items += text("B nameplate", "Candidate B", 905f, 780f, 480f, 90f, 48f, true)
+                items += bar(600f, 860f, 650f, 10f, gold)
+                frame?.let { style -> items += PosterLayer(kind = LayerKind.FRAME, name = name, style = style,
+                    width = 1200f, height = 900f, locked = true) }
+            }
+        }
+        return PosterDocument(mode, title = name, background = background, layers = items)
+    }
+
     private fun photo(slot: String, x: Float, width: Float) =
         PosterLayer(kind = LayerKind.PHOTO, name = "$slot photo", x = x, y = if (frame == null) 430f else 410f,
             width = width, height = if (frame == null) 610f else 680f, slot = slot)
@@ -416,6 +481,13 @@ fun templates(mode: PosterMode): List<PosterTemplate> = if (mode == PosterMode.V
     PosterTemplate("Crimson Showdown", Backdrop(0xff450a0a, 0xffb91c1c), defaultCompetitionLayout = true),
     PosterTemplate("Oceanic Rivalry", Backdrop(0xff082f49, 0xff0f766e), defaultCompetitionLayout = true),
     PosterTemplate("Purple Neon Vote", Backdrop(0xff1e1b4b, 0xff6b21a8), defaultCompetitionLayout = true),
+    PosterTemplate("Tagda Muqabla #2 — Royal Clash", Backdrop(0xff101827, 0xff75511c, radial = true), frame = "tagda_royal_clash", layout = "diamond"),
+    PosterTemplate("Tagda Muqabla #3 — Neon Battle", Backdrop(0xff101333, 0xff58259a, radial = true), frame = "tagda_neon_battle", layout = "arena"),
+    PosterTemplate("Diamond Battle", Backdrop(0xff202b42, 0xff8492a6, middle = 0xff344766), layout = "diamond"),
+    PosterTemplate("Electric Arena", Backdrop(0xff07192c, 0xff1258aa, radial = true), layout = "arena"),
+    PosterTemplate("Triple Competition", Backdrop(0xff101827, 0xff12534d), layout = "triple"),
+    PosterTemplate("Four-Way Competition", Backdrop(0xff191b35, 0xff634b92), layout = "four"),
+    PosterTemplate("Result Announcement", Backdrop(0xff121b2e, 0xff385b79), title = "RESULTS", layout = "result"),
 ) else listOf(
     PosterTemplate("Midnight Portrait", Backdrop(0xff101d42, 0xff29104d)),
     PosterTemplate("Gold Campaign", Backdrop(0xff17101c, 0xff74541c), title = "YOUR CANDIDATE"),
@@ -425,4 +497,6 @@ fun templates(mode: PosterMode): List<PosterTemplate> = if (mode == PosterMode.V
     PosterTemplate("Crimson Spotlight", Backdrop(0xff3b0714, 0xffbe123c), title = "LEAD WITH PURPOSE"),
     PosterTemplate("Ocean Blue Announcement", Backdrop(0xff082f49, 0xff0369a1), title = "MAKE IT COUNT"),
     PosterTemplate("Violet Community Event", Backdrop(0xff1e1b4b, 0xff6d28d9), title = "TOGETHER WE RISE"),
+    PosterTemplate("Winner Announcement", Backdrop(0xff14131b, 0xff94621e, radial = true), title = "CONGRATULATIONS", layout = "winner"),
+    PosterTemplate("Cinematic Spotlight", Backdrop(0xff0d1a2a, 0xff194c74), title = "SPOTLIGHT", layout = "spotlight"),
 )

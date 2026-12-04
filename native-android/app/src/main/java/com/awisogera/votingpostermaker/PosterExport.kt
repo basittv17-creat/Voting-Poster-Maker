@@ -73,8 +73,9 @@ class PosterExport(private val context: Context, private val renderer: PosterRen
                     if (format == ExportFormat.PDF) {
                         val pdf = android.graphics.pdf.PdfDocument()
                         try {
-                            val pageWidth = 842
-                            val pageHeight = (pageWidth.toFloat() * height / width).roundToInt().coerceAtLeast(1)
+                            val pageScale = 842f / maxOf(width, height)
+                            val pageWidth = (width * pageScale).roundToInt().coerceAtLeast(1)
+                            val pageHeight = (height * pageScale).roundToInt().coerceAtLeast(1)
                             val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
                             page.canvas.drawBitmap(bitmap, null, RectF(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat()), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
                             pdf.finishPage(page)
@@ -113,7 +114,7 @@ class PosterExport(private val context: Context, private val renderer: PosterRen
     }
 
     suspend fun saveToGallery(file: File, format: ExportFormat): Uri = withContext(Dispatchers.IO) {
-        check(Build.VERSION.SDK_INT >= 29)
+        check(Build.VERSION.SDK_INT >= 29 && format != ExportFormat.PDF)
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
