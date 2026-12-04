@@ -69,6 +69,8 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot
+          disable-animations: true
           working-directory: native-android
           script: |
             adb shell cmd connectivity airplane-mode enable

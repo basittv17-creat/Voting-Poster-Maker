@@ -70,6 +70,12 @@ class EditorNavigationTest {
             awaitText("B")
             val strip = bounds("Editor tool strip")
             assertTrue(strip.width() > 0)
+            tapDock("Text")
+            awaitText("Edit Text")
+            tapDock("Bold")
+            tapDock("Text Color")
+            awaitText("Text fill color")
+            back()
         }
     }
 
@@ -297,6 +303,12 @@ class EditorNavigationTest {
                                 } finally { selected.recycle() }
                                 assertEquals(expected.filterNot { it.id == slot.id }, result.layers.filterNot { it.id == slot.id })
                                 expected = result.layers
+                                if (slot.slot == "A" && index == 0) {
+                                    tapDock("Photo Mask")
+                                    awaitText("Photo mask")
+                                    tapDock("Photo Border")
+                                    awaitText("Border color")
+                                }
                             } finally {
                                 resolver.delete(fixture, null, null)
                             }
@@ -413,9 +425,24 @@ class EditorNavigationTest {
         }
     }
 
+    private fun dismissPixelLauncherAnrIfVisible() {
+        val visible = nodes().filter { it.isVisibleToUser }
+        val launcherDialog = visible.firstOrNull {
+            it.text?.toString()?.contains("Pixel Launcher isn't responding") == true
+        }
+        if (launcherDialog != null) {
+            visible.firstOrNull { hasLabel(it, "Close app") }?.let { close ->
+                // This system dialog belongs to the emulator HOME app, not Voting Poster Maker.
+                touch(close, "Close app (Pixel Launcher system dialog)")
+                SystemClock.sleep(500)
+            }
+        }
+    }
+
     private fun awaitNode(label: String, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
         val deadline = SystemClock.uptimeMillis() + 8_000
         do {
+            dismissPixelLauncherAnrIfVisible()
             nodes().firstOrNull { it.isVisibleToUser && matches(it) }?.let { return it }
             SystemClock.sleep(100)
         } while (SystemClock.uptimeMillis() < deadline)
@@ -440,6 +467,7 @@ class EditorNavigationTest {
     private fun awaitCondition(message: String, condition: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + 8_000
         do {
+            dismissPixelLauncherAnrIfVisible()
             if (condition()) return
             SystemClock.sleep(100)
         } while (SystemClock.uptimeMillis() < deadline)
@@ -451,6 +479,7 @@ class EditorNavigationTest {
     }
 
     private fun tapDock(label: String) {
+        dismissPixelLauncherAnrIfVisible()
         if (label == "Undo" || label == "Redo") {
             nodes().firstOrNull {
                 it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar $label"
@@ -461,6 +490,7 @@ class EditorNavigationTest {
         // for a Compose node without delivering the click to its Material button.
         val strip = bounds("Editor tool strip")
         fun visible(): AccessibilityNodeInfo? {
+            dismissPixelLauncherAnrIfVisible()
             val candidates = nodes().filter { node ->
                 val rect = Rect().also(node::getBoundsInScreen)
                 node.isVisibleToUser && hasLabel(node, label) &&
@@ -489,6 +519,7 @@ class EditorNavigationTest {
     private fun tapInPanel(label: String) {
         val rect = bounds("Editor panel")
         repeat(7) {
+            dismissPixelLauncherAnrIfVisible()
             nodes().firstOrNull { node ->
                 val hit = Rect().also(node::getBoundsInScreen)
                 node.isVisibleToUser && hasLabel(node, label) && rect.contains(hit.centerX(), hit.centerY())
@@ -501,7 +532,10 @@ class EditorNavigationTest {
     }
 
     private fun tap(label: String) {
-        val findText = { nodes().firstOrNull { it.isVisibleToUser && hasLabel(it, label) } }
+        val findText = {
+            dismissPixelLauncherAnrIfVisible()
+            nodes().firstOrNull { it.isVisibleToUser && hasLabel(it, label) }
+        }
         fun waitForTarget(): AccessibilityNodeInfo? {
             val deadline = SystemClock.uptimeMillis() + 750
             do {
