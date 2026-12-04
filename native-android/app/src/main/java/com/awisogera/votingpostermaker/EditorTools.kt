@@ -344,22 +344,29 @@ private val emoji = listOf(
 )
 
 @Composable
-fun ElementTools(vm: EditorViewModel) {
-    ToolRow {
+fun ElementTools(vm: EditorViewModel, section: String = "") {
+    fun show(name: String) = section.isEmpty() || section == name
+    if (show("Shapes")) ToolRow {
         listOf("Circle", "Rectangle", "Rounded", "Triangle", "Star", "Line", "Hexagon").forEach { shape ->
             Tool(shape) { vm.add(PosterLayer(kind = LayerKind.SHAPE, name = shape, width = 220f, height = 220f,
                 style = shape, color = 0xff64e5fb)) }
         }
     }
-    Text("Stickers")
-    GlyphTools(vm, stickers, sticker = true)
+    if (show("Stickers")) {
+        Text("Stickers")
+        GlyphTools(vm, stickers, sticker = true)
+    }
+    if (show("Campaign Badges")) {
     Text("Campaign badge stickers")
     ToolRow {
         modernBadgeStickers.forEach { preset -> Tool(preset.title) { vm.add(preset.create()) } }
     }
-    Text("Emoji")
-    GlyphTools(vm, emoji, sticker = false)
-    ToolRow {
+    }
+    if (show("Emoji")) {
+        Text("Emoji")
+        GlyphTools(vm, emoji, sticker = false)
+    }
+    if (section.isEmpty()) ToolRow {
         listOf("Green & Gold" to "green_gold", "Tagda Muqabla #1" to "tagda_muqabla").forEach { (name, asset) ->
             Tool(name) { vm.add(PosterLayer(kind = LayerKind.FRAME, name = name, style = asset,
                 width = 1200f, height = 900f, locked = true)) }
@@ -429,18 +436,30 @@ fun CanvasTools(document: PosterDocument, vm: EditorViewModel) {
 
 @Composable
 internal fun GradientStudio(current: Backdrop, apply: (Backdrop) -> Unit) {
-    Text("Custom gradient")
-    ColorHexEditor("Start color", current.top) { apply(current.copy(top = it, image = null)) }
-    ColorHexEditor("End color", current.bottom) { apply(current.copy(bottom = it, image = null)) }
+    var control by remember { mutableStateOf("Start Color") }
     ToolRow {
-        FilterChip(current.radial, { apply(current.copy(radial = !current.radial, image = null)) }, label = { Text("Radial gradient") })
-        Tool(if (current.middle == null) "Add middle color" else "Remove middle color") {
-            apply(current.copy(middle = if (current.middle == null) 0xffd4af37 else null, image = null))
+        listOf("Start Color", "End Color", "Middle Color", "Gradient Angle").forEach { name ->
+            FilterChip(control == name, { control = name }, label = { Text(name) })
         }
     }
-    current.middle?.let { color -> ColorHexEditor("Middle color", color) { apply(current.copy(middle = it, image = null)) } }
-    if (!current.radial) Adjustment("Gradient angle", current.angle, 0f..360f) { apply(current.copy(angle = it, image = null)) }
+    ToolRow {
+        FilterChip(!current.radial, { apply(current.copy(radial = false, image = null)) }, label = { Text("Linear") })
+        FilterChip(current.radial, { apply(current.copy(radial = true, image = null)) }, label = { Text("Radial") })
+    }
+    when (control) {
+        "Start Color" -> ColorHexEditor("Start color", current.top) { apply(current.copy(top = it, image = null)) }
+        "End Color" -> ColorHexEditor("End color", current.bottom) { apply(current.copy(bottom = it, image = null)) }
+        "Middle Color" -> {
+            Tool(if (current.middle == null) "Add middle color" else "Remove middle color") {
+                apply(current.copy(middle = if (current.middle == null) 0xffd4af37 else null, image = null))
+            }
+            current.middle?.let { color -> ColorHexEditor("Middle color", color) { apply(current.copy(middle = it, image = null)) } }
+        }
+        "Gradient Angle" -> if (!current.radial) Adjustment("Gradient angle", current.angle, 0f..360f) { apply(current.copy(angle = it, image = null)) }
+            else Text("Choose Linear to adjust the angle.")
+    }
 }
+
 
 internal val textToolSections = listOf("Edit Text", "Fonts", "Font Size", "Text Color", "Text Gradient", "Text Background", "Text Styles", "3D Extrusion", "Extrusion Color", "Double Outline", "Outer Outline Color", "Outline Width", "Outline Color", "Shadow Blur", "Shadow Color", "Shadow X", "Shadow Y", "Text Alignment", "Vertical Alignment", "Text Direction", "Text Case", "Text Width", "Text Height", "Letter Spacing", "Line Spacing", "Text Padding")
 internal val photoToolSections = listOf("Photo Mask", "Photo Border", "Brightness", "Contrast", "Saturation", "Warmth", "Crop Zoom", "Crop X", "Crop Y", "Shadow Blur")

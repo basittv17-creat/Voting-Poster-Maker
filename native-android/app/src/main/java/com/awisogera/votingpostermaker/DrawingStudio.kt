@@ -20,6 +20,7 @@ internal fun DrawingStudio(add: (PosterLayer) -> Unit) {
     var color by remember { mutableLongStateOf(0xffffffff) }
     var width by remember { mutableFloatStateOf(12f) }
     var alpha by remember { mutableFloatStateOf(1f) }
+    var brushControl by remember { mutableStateOf("Brush Color") }
     val ink = (color and 0xffffffL) or ((alpha * 255).toLong() shl 24)
     ToolRow {
         listOf("Pencil" to 4f, "Brush" to 15f, "Marker" to 35f).forEach { (name, size) ->
@@ -29,14 +30,23 @@ internal fun DrawingStudio(add: (PosterLayer) -> Unit) {
         Tool("Clear drawing") { strokes.clear(); active = emptyList() }
     }
     ToolRow {
+        listOf("Brush Color", "Brush Width", "Brush Opacity").forEach { name ->
+            FilterChip(brushControl == name, { brushControl = name }, label = { Text(name) })
+        }
+    }
+    if (brushControl == "Brush Color") ToolRow {
         listOf("White" to 0xffffffff, "Black" to 0xff111111, "Gold" to 0xffffd166, "Red" to 0xffef4444, "Blue" to 0xff38bdf8).forEach { (name, value) ->
             FilterChip(color == value, { color = value }, label = { Text(name) })
         }
     }
-    Text("Brush width")
-    Slider(width, { width = it }, valueRange = 2f..64f)
-    Text("Brush opacity")
-    Slider(alpha, { alpha = it }, valueRange = .1f..1f)
+    if (brushControl == "Brush Width") {
+        Text("Brush width")
+        Slider(width, { width = it }, valueRange = 2f..64f)
+    }
+    if (brushControl == "Brush Opacity") {
+        Text("Brush opacity")
+        Slider(alpha, { alpha = it }, valueRange = .1f..1f)
+    }
     Canvas(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(Color(0xff27364b))
         .pointerInput(ink, width) {
             fun point(offset: Offset) = DrawingPoint(

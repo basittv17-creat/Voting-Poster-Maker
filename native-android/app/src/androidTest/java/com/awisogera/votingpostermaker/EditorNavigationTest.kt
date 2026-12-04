@@ -56,6 +56,24 @@ class EditorNavigationTest {
     }
 
     @Test
+    fun votingGalleryDefaultsToTwoPeopleAndOffersFourPersonDesigns() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitText("Create a poster")
+            tap("Voting Poster")
+            awaitText("2 people")
+            awaitText("Blue vs Purple")
+            tap("4 people")
+            awaitText("Four-Way Competition")
+            assertTrue(nodes().none { it.isVisibleToUser && hasLabel(it, "Blue vs Purple") })
+            tap("Four-Way Competition")
+            awaitText("A")
+            awaitText("B")
+            val strip = bounds("Editor tool strip")
+            assertTrue(strip.width() > 0)
+        }
+    }
+
+    @Test
     fun privacyPolicyIsAvailableFromHome() {
         ActivityScenario.launch(MainActivity::class.java).use {
             awaitText("Create a poster")

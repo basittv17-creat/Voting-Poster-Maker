@@ -425,7 +425,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
             ) { layer, tapped ->
                 val contextualPhoto = layer?.kind == LayerKind.PHOTO
                 if (layer != null) {
-                    panel = if (contextualPhoto) "" else "Selection"
+                    panel = if (contextualPhoto) "" else if (layer.kind == LayerKind.TEXT && !layer.locked) "Tool: Edit Text" else "Selection"
                     if (tapped && contextualPhoto && layer.asset == null) pick(layer.id)
                 } else if (tapped) panel = ""
             }
@@ -489,6 +489,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                                 }
                             }
                             "Elements" -> ElementTools(vm)
+                            "Shapes", "Stickers", "Campaign Badges", "Emoji" -> ElementTools(vm, panel)
                             "Drawing" -> DrawingStudio { layer -> vm.add(layer); panel = "Selection" }
                             "Gradient Studio" -> GradientStudio(document.background) { bg -> vm.edit { it.copy(background = bg) } }
                             "Photo Gradient" -> if (photo != null) GradientStudio(photo.backdrop) { bg -> vm.layer(photo.id) { it.copy(backdrop = bg) } }
@@ -584,14 +585,14 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
         }
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
+        Column(
             Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .semantics { contentDescription = "Editor tools" },
-            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (photo != null) {
                 // Keep the contextual Back action fixed. The tool strip gets its own
                 // bounded scroll viewport so Back never disappears off-screen.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
                     onClick = ::editorBack,
                     modifier = Modifier.width(48.dp).heightIn(min = 48.dp)
@@ -600,7 +601,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 ) { Text("Back", maxLines = 1) }
                 Text(
                     photo.name,
-                    modifier = Modifier.widthIn(max = 76.dp).padding(horizontal = 4.dp)
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                         .semantics { contentDescription = photo.name },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -614,7 +615,8 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     onClick = { dismissPanel(); vm.redo() },
                     modifier = Modifier.size(48.dp).semantics { contentDescription = "Photo toolbar Redo" },
                 ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
-                ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
+                }
+                ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
                         if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
                         Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
                             dismissPanel()
@@ -634,11 +636,26 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         Tool("Adjust") { openPanel("Adjust") }
                         Tool("Photo Gradient") { openPanel("Photo Gradient") }
                         (photoToolSections + commonToolSections).forEach { label -> Tool(label) { openPanel("Tool: $label") } }
+                        Tool("Import Photo Background") { pick("background:${photo.id}") }
+                        Tool("Vignette") { vm.layer(photo.id) { it.copy(vignette = !it.vignette) } }
+                        Tool("B&W") { vm.layer(photo.id) { it.copy(saturation = 0f) } }
+                        Tool("Reset Filters") { vm.layer(photo.id) { it.copy(saturation = 1f, contrast = 1f, warmth = 0f, brightness = 0f, vignette = false) } }
+                        if (photo.cutout != null) Tool("Restore Original") { vm.layer(photo.id) { it.copy(cutout = null) } }
+                        Tool("Duplicate") { vm.add(photo.duplicate()); dismissPanel() }
+                        Tool("Copy layer") { vm.copyLayer(photo) }
+                        Tool("Forward") { vm.reorder(photo.id, 1) }
+                        Tool("Backward") { vm.reorder(photo.id, -1) }
+                        Tool("Lock") { vm.layer(photo.id) { it.copy(locked = true) }; dismissPanel() }
                         Tool("Layer options") { openPanel("Selection") }
                     }
             } else if (selected != null && !selected.locked && selected.kind == LayerKind.TEXT) {
-                TextButton(onClick = { dismissPanel(); vm.select(null) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Back") }
-                ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { dismissPanel(); vm.select(null) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Back") }
+                    Text(selected.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    IconButton(onClick = { dismissPanel(); vm.undo() }, modifier = Modifier.semantics { contentDescription = "Text toolbar Undo" }) { Text("↶") }
+                    IconButton(onClick = { dismissPanel(); vm.redo() }, modifier = Modifier.semantics { contentDescription = "Text toolbar Redo" }) { Text("↷") }
+                }
+                ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
                     Tool("Undo") { dismissPanel(); vm.undo() }
                     Tool("Redo") { dismissPanel(); vm.redo() }
                     textToolSections.forEach { label -> Tool(label) { openPanel("Tool: $label") } }
@@ -658,7 +675,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     Tool("Delete") { vm.remove(selected); dismissPanel() }
                     Tool("Layer options") { openPanel("Selection") }
                 }
-            } else ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
+            } else ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
                 document.layers.filter { it.slot != null }.forEach { photoLayer ->
                     Tool(photoLayer.slot ?: "Photo") {
                         vm.select(photoLayer.id)
@@ -676,6 +693,10 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     panel = "Tool: Edit Text"
                 }
                 Tool("3D Backgrounds") { panel = "3D Backgrounds" }
+                Tool("Shapes") { panel = "Shapes" }
+                Tool("Stickers") { panel = "Stickers" }
+                Tool("Campaign Badges") { panel = "Campaign Badges" }
+                Tool("Emoji") { panel = "Emoji" }
                 Tool("Elements") { panel = "Elements" }
                 Tool("Drawing") { panel = "Drawing" }
                 if (document.mode == PosterMode.VOTING) {
