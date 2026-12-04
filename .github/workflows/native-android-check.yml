@@ -1,5 +1,10 @@
 name: Native Android check
 on:
+  push:
+    branches: [feature/native-kotlin-compose-rebuild]
+    paths:
+      - 'native-android/**'
+      - '.github/workflows/native-android-check.yml'
   pull_request:
     paths:
       - 'native-android/**'
@@ -32,6 +37,11 @@ jobs:
           packages: platform-tools
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - run: ./gradlew --max-workers=2 :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+      - name: Verify fixed Play release version
+        run: |
+          badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk)"
+          grep -Fq "versionCode='13'" <<< "$badging"
+          grep -Fq "versionName='10.3'" <<< "$badging"
       - name: Verify 16 KB alignment for packaged 64-bit native libraries
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 app/build/outputs/apk/debug/app-debug.apk

@@ -134,12 +134,13 @@ jobs:
             echo "::error::Unexpected Kotlin application ID."
             exit 1
           fi
-          version_code=$(echo "$package_line" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-          if ! [[ "$version_code" =~ ^[0-9]+$ ]] || [ "$version_code" -le 17 ]; then
-            echo "::error::Kotlin version code must exceed the previous native candidate versionCode 17 (v10.7)."
+          version_code=$(echo "$package_line" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
+          version_name=$(echo "$package_line" | sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p")
+          if [[ "$version_code" != "13" || "$version_name" != "10.3" ]]; then
+            echo "::error::Native release version is fixed at 10.3 (versionCode 13); found versionName=$version_name versionCode=$version_code."
             exit 1
           fi
-          echo "Release candidate application ID verified; versionCode=$version_code"
+          echo "Fixed release version verified: versionName=$version_name versionCode=$version_code"
           badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$new_apk")
           target_line=$(printf '%s\n' "$badging" | grep -m1 '^targetSdkVersion:')
           if [[ "$target_line" != "targetSdkVersion:'36'" ]]; then

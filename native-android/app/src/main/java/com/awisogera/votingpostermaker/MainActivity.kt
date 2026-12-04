@@ -731,7 +731,7 @@ fun ToolRow(
 fun Tool(label: String, action: () -> Unit) {
     OutlinedButton(
         onClick = action,
-        modifier = Modifier.semantics { contentDescription = label },
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = label },
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) { Text(label) }
 }

@@ -70,9 +70,7 @@ class EditorNavigationTest {
             awaitText("B")
             val strip = bounds("Editor tool strip")
             assertTrue(strip.width() > 0)
-            nodes().firstOrNull { it.contentDescription?.toString() == "Photo toolbar Back" }?.let {
-                touch(it, "Photo toolbar Back")
-            }
+            leavePhotoToolbar()
             tapDock("Text")
             awaitText("Edit Text")
             tapDock("Bold")
@@ -121,10 +119,11 @@ class EditorNavigationTest {
                 tap(seeded.title)
                 var expected = seeded.layers
                 for (layer in seeded.layers.filter { it.kind == LayerKind.PHOTO && it.slot != null }) {
-                    nodes().firstOrNull { it.contentDescription?.toString() == "Photo toolbar Back" }?.let {
-                        touch(it, "Photo toolbar Back")
-                    }
+                    leavePhotoToolbar()
                     tapDock(requireNotNull(layer.slot))
+                    awaitCondition("Selecting " + layer.slot + " did not open the photo toolbar") {
+                        nodes().any { it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar Back" }
+                    }
                     awaitText(layer.name)
                     val selected = persisted(store, seeded.id) { it.selectedId == layer.id }
                     assertEquals(expected, selected.layers)
@@ -181,9 +180,15 @@ class EditorNavigationTest {
                 tap("A")
                 val pinned = bounds("Photo toolbar Back")
                 val dock = bounds("Editor tools")
-                assertEquals(dock, bounds("Editor tools"))
+                fun assertDockRemainsBottomAnchored() {
+                    val current = bounds("Editor tools")
+                    assertEquals(dock.left, current.left)
+                    assertEquals(dock.right, current.right)
+                    assertEquals(dock.bottom, current.bottom)
+                }
+                assertDockRemainsBottomAnchored()
                 tapDock("Remove BG")
-                assertEquals(dock, bounds("Editor tools"))
+                assertDockRemainsBottomAnchored()
                 assertEquals(pinned, bounds("Photo toolbar Back"))
                 assertTrue(bounds("Editor panel").bottom <= dock.top)
                 assertTrue(bounds("Poster canvas").bottom <= bounds("Editor panel").top)
@@ -511,6 +516,21 @@ class EditorNavigationTest {
 
     private fun bounds(description: String): Rect = Rect().also { rect ->
         awaitNode(description) { it.contentDescription?.toString() == description }.getBoundsInScreen(rect)
+    }
+
+    private fun leavePhotoToolbar() {
+        // Back first dismisses an open photo panel, then clears the selected photo.
+        repeat(3) {
+            val back = nodes().firstOrNull {
+                it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar Back"
+            } ?: return
+            touch(back, "Photo toolbar Back")
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            SystemClock.sleep(250)
+        }
+        awaitCondition("Photo toolbar did not close") {
+            nodes().none { it.isVisibleToUser && it.contentDescription?.toString() == "Photo toolbar Back" }
+        }
     }
 
     private fun tapDock(label: String) {

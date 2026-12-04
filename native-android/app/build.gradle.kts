@@ -22,8 +22,10 @@ android {
         applicationId = "com.awisogera.votingpostermaker"
         minSdk = 24
         targetSdk = 36
-        versionCode = 20
-        versionName = "11.0"
+        // Fixed Play Console successor to production 10.2 (versionCode 12).
+        // Do not auto-increment this value from CI run numbers or timestamps.
+        versionCode = 13
+        versionName = "10.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     if (releaseSigningProperties != null && releaseSigningFile != null) {
@@ -37,7 +39,10 @@ android {
         }
         buildTypes.named("release") { signingConfig = production }
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
