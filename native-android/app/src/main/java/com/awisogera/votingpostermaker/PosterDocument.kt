@@ -14,7 +14,16 @@ enum class PosterMode(val title: String) { VOTING("Voting Poster"), SINGLE("Sing
 enum class LayerKind { PHOTO, TEXT, SHAPE, STICKER, FRAME, VS }
 
 @Serializable
-data class Backdrop(val top: Long = 0, val bottom: Long = top, val image: String? = null)
+data class Backdrop(
+    val top: Long = 0, val bottom: Long = top, val image: String? = null,
+    val angle: Float = 45f, val radial: Boolean = false, val middle: Long? = null,
+)
+
+@Serializable
+data class DrawingPoint(val x: Float, val y: Float)
+
+@Serializable
+data class DrawingStroke(val points: List<DrawingPoint>, val color: Long, val width: Float)
 
 @Serializable
 data class PosterLayer(
@@ -71,6 +80,12 @@ data class PosterLayer(
     val textBackgroundRadius: Float = 0f,
     val shadowOffsetX: Float = 2f,
     val shadowOffsetY: Float = 3f,
+    val outerStroke: Float = 0f,
+    val outerStrokeColor: Long = 0xffffd166,
+    val extrusion: Float = 0f,
+    val extrusionColor: Long = 0xff4b3215,
+    val photoMask: String = "Rectangle",
+    val drawing: List<DrawingStroke> = emptyList(),
 ) {
     /** Render a case-transformed copy without changing the text saved by the user. */
     fun displayText(): String = when (textCase) {
@@ -126,6 +141,8 @@ data class PosterLayer(
         textBackgroundRadius = 0f,
         shadowOffsetX = 2f,
         shadowOffsetY = 3f,
+        outerStroke = 0f, outerStrokeColor = 0xffffd166,
+        extrusion = 0f, extrusionColor = 0xff4b3215,
     )
 
     fun duplicate(): PosterLayer = copy(
@@ -184,6 +201,23 @@ data class PosterDocument(
         copy(layers = layers.map { if (it.id == id) change(it) else it })
 
     /** Duplicate a saved design while keeping its private media assets shared and safe. */
+    fun swapVotingPhotos(): PosterDocument {
+        val a = layers.firstOrNull { it.slot == "A" && it.kind == LayerKind.PHOTO } ?: return this
+        val b = layers.firstOrNull { it.slot == "B" && it.kind == LayerKind.PHOTO } ?: return this
+        if (a.locked || b.locked) return this
+        fun transfer(target: PosterLayer, source: PosterLayer) = target.copy(
+            asset = source.asset, cutout = source.cutout, cropZoom = source.cropZoom,
+            cropX = source.cropX, cropY = source.cropY, flipX = source.flipX, flipY = source.flipY,
+            brightness = source.brightness, contrast = source.contrast, saturation = source.saturation,
+            warmth = source.warmth, vignette = source.vignette,
+        )
+        return copy(layers = layers.map { when (it.id) {
+            a.id -> transfer(a, b)
+            b.id -> transfer(b, a)
+            else -> it
+        } })
+    }
+
     fun duplicateProject(): PosterDocument {
         val remappedIds = layers.associate { it.id to UUID.randomUUID().toString() }
         return copy(

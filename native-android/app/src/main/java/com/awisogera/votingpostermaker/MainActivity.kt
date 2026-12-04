@@ -74,6 +74,8 @@ private fun PosterApp(vm: EditorViewModel) {
     val hasLaunched by preferences.hasLaunched.collectAsStateWithLifecycle(initialValue = null)
     var startupHandled by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SavedPoster?>(null) }
+    var templateQuery by rememberSaveable { mutableStateOf("") }
+    var projectQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(resume, hasLaunched, savedProjects, screen) {
         val savedProjectsSnapshot = savedProjects
         if (!startupHandled && resume != null && hasLaunched != null && savedProjectsSnapshot != null) {
@@ -138,7 +140,8 @@ private fun PosterApp(vm: EditorViewModel) {
                 }
                 "gallery" -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(mode.title, style = MaterialTheme.typography.headlineMedium)
-                    templates(mode).forEach { template ->
+                    OutlinedTextField(templateQuery, { templateQuery = it }, label = { Text("Search templates") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    templates(mode).filter { it.name.contains(templateQuery.trim(), ignoreCase = true) }.forEach { template ->
                         val preview = remember(template, mode) { template.create(mode) }
                         Card(onClick = { vm.open(template.create(mode)); screen = "editor" }) {
                             PosterCanvas(preview, vm.renderer, Modifier.fillMaxWidth().height(150.dp))
@@ -149,7 +152,8 @@ private fun PosterApp(vm: EditorViewModel) {
                 "projects" -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("My Designs", style = MaterialTheme.typography.headlineMedium)
                     if (projects.isEmpty()) Text("Your editable designs will appear here.")
-                    projects.forEach { item ->
+                    OutlinedTextField(projectQuery, { projectQuery = it }, label = { Text("Search designs") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    projects.filter { it.title.contains(projectQuery.trim(), ignoreCase = true) }.forEach { item ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(modifier = Modifier.weight(1f), onClick = {
                                 if (vm.open(item)) {
@@ -251,6 +255,8 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
     var exporting by remember { mutableStateOf(false) }
     var format by rememberSaveable { mutableStateOf(ExportFormat.PNG) }
     var edge by rememberSaveable { mutableIntStateOf(1920) }
+    var quality by rememberSaveable { mutableIntStateOf(94) }
+    var customEdge by rememberSaveable { mutableStateOf("1920") }
     var viewportZoom by rememberSaveable(document.id) { mutableFloatStateOf(1f) }
     var viewportPan by remember(document.id) { mutableStateOf(Offset.Zero) }
     var moveCanvas by rememberSaveable(document.id) { mutableStateOf(false) }
@@ -312,6 +318,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
         exporting = true
         val exportFormat = format
         val exportEdge = edge
+        val exportQuality = quality
         scope.launch {
             var output: File? = null
             var keepForShare = false
@@ -321,6 +328,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     document,
                     if (exportEdge == 0) maxOf(document.width, document.height) else exportEdge,
                     exportFormat,
+                    exportQuality,
                 )
                 output = file
                 when {
@@ -353,7 +361,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         }
                         keepForShare = true
                     }
-                    Build.VERSION.SDK_INT >= 29 -> {
+                    Build.VERSION.SDK_INT >= 29 && exportFormat != ExportFormat.PDF -> {
                         vm.exporter.saveToGallery(file, exportFormat)
                         vm.notice.value = "Poster saved to gallery."
                         file.delete()
@@ -455,6 +463,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                             "Layers" -> LayersPanel(document, vm) { panel = "Selection" }
                             "Background" -> {
                                 BackgroundTools { bg -> vm.edit { it.copy(background = bg) } }
+                                GradientStudio(document.background) { bg -> vm.edit { it.copy(background = bg) } }
                                 Tool("Import background") { pick("global") }
                             }
                             "Photo Background" -> {
@@ -463,10 +472,12 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                                     Text("Select an unlocked photo to change its background.")
                                 } else {
                                     BackgroundTools { bg -> vm.layer(photo.id) { it.copy(backdrop = bg) } }
+                                    GradientStudio(photo.backdrop) { bg -> vm.layer(photo.id) { it.copy(backdrop = bg) } }
                                     Tool("Import background") { pick("background:${photo.id}") }
                                 }
                             }
                             "Elements" -> ElementTools(vm)
+                            "Drawing" -> DrawingStudio { layer -> vm.add(layer); panel = "Selection" }
                             "3D Backgrounds" -> {
                                 val textLayer = selected?.takeIf { it.kind == LayerKind.TEXT && !it.locked }
                                 if (textLayer == null) {
@@ -539,6 +550,13 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                                     OutlinedButton(onClick = { export(true, "com.whatsapp") }, enabled = !exporting) { Text("WhatsApp") }
                                     OutlinedButton(onClick = { export(true, "com.facebook.katana") }, enabled = !exporting) { Text("Facebook") }
                                     OutlinedButton(onClick = { export(true) }, enabled = !exporting) { Text("Share others") }
+                                }
+                                OutlinedTextField(customEdge, { customEdge = it.filter(Char::isDigit).take(4) }, label = { Text("Custom long edge (px)") }, singleLine = true)
+                                val requestedEdge = customEdge.toIntOrNull()
+                                Button(onClick = { requestedEdge?.let { edge = it } }, enabled = requestedEdge != null && requestedEdge in 128..8192) { Text("Use custom size") }
+                                if (format == ExportFormat.JPEG || format == ExportFormat.WEBP) {
+                                    Text("Quality: $quality%")
+                                    Slider(value = quality.toFloat(), onValueChange = { quality = it.toInt() }, valueRange = 10f..100f)
                                 }
                                 if (exporting) LinearProgressIndicator(Modifier.fillMaxWidth())
                             }
@@ -616,9 +634,11 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 }
                 Tool("3D Backgrounds") { panel = "3D Backgrounds" }
                 Tool("Elements") { panel = "Elements" }
+                Tool("Drawing") { panel = "Drawing" }
                 if (document.mode == PosterMode.VOTING) {
                     Tool("Frame") { panel = "Frame" }
                     Tool("VS Styles") { panel = "VS Styles" }
+                    Tool("Swap A/B photos") { vm.edit { it.swapVotingPhotos() } }
                 }
                 Tool("Layers") { panel = "Layers" }
                 Tool("Canvas") { panel = "Canvas" }

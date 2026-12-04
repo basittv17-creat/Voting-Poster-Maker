@@ -19,13 +19,15 @@ import kotlin.math.roundToInt
 
 enum class ExportFormat(val extension: String, val mime: String, val format: Bitmap.CompressFormat) {
     PNG("png", "image/png", Bitmap.CompressFormat.PNG),
-    JPEG("jpg", "image/jpeg", Bitmap.CompressFormat.JPEG)
+    JPEG("jpg", "image/jpeg", Bitmap.CompressFormat.JPEG),
+    WEBP("webp", "image/webp", Bitmap.CompressFormat.WEBP),
+    PDF("pdf", "application/pdf", Bitmap.CompressFormat.PNG)
 }
 
 class PosterExport(private val context: Context, private val renderer: PosterRenderer) {
     private companion object { const val MAX_EXPORT_PIXELS = 20_000_000L }
 
-    suspend fun render(document: PosterDocument, edge: Int, format: ExportFormat): File = withContext(Dispatchers.IO) {
+    suspend fun render(document: PosterDocument, edge: Int, format: ExportFormat, quality: Int = 94): File = withContext(Dispatchers.IO) {
         require(document.width > 0 && document.height > 0) { "The canvas size is invalid." }
         require(edge in 1..8192) { "Choose an export size between 1 and 8192 pixels." }
         val bitmaps = mutableMapOf<String, Bitmap>()
@@ -52,7 +54,7 @@ class PosterExport(private val context: Context, private val renderer: PosterRen
                 }
 
                 val canvas = Canvas(bitmap)
-                if (format == ExportFormat.JPEG) canvas.drawColor(Color.WHITE)
+                if (format == ExportFormat.JPEG || format == ExportFormat.PDF) canvas.drawColor(Color.WHITE)
                 renderer.drawBackdrop(canvas, document.background, RectF(0f, 0f, width.toFloat(), height.toFloat()), bitmaps)
 
                 // The design's logical 4:3 coordinate system is fitted uniformly into the
@@ -67,7 +69,21 @@ class PosterExport(private val context: Context, private val renderer: PosterRen
                 renderer.draw(canvas, document, bitmaps, editing = false, drawBackground = false)
                 canvas.restore()
 
-                output.outputStream().use { check(bitmap.compress(format.format, 94, it)) }
+                output.outputStream().use { stream ->
+                    if (format == ExportFormat.PDF) {
+                        val pdf = android.graphics.pdf.PdfDocument()
+                        try {
+                            val pageWidth = 842
+                            val pageHeight = (pageWidth.toFloat() * height / width).roundToInt().coerceAtLeast(1)
+                            val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+                            page.canvas.drawBitmap(bitmap, null, RectF(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat()), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                            pdf.finishPage(page)
+                            pdf.writeTo(stream)
+                        } finally { pdf.close() }
+                    } else {
+                        check(bitmap.compress(format.format, quality.coerceIn(10, 100), stream))
+                    }
+                }
             } finally {
                 bitmap.recycle()
             }

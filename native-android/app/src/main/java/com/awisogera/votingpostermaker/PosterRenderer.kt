@@ -95,10 +95,13 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             when (layer.kind) {
                 LayerKind.PHOTO -> {
+                    val mask = photoMaskPath(layer.photoMask, box)
                     if (layer.shadow > 0) {
                         paint.color = 0x65000000
                         canvas.drawRoundRect(RectF(box).apply { offset(8f, 12f) }, 16f, 16f, paint)
                     }
+                    val maskSave = canvas.save()
+                    canvas.clipPath(mask)
                     if (editing && checkerboardLayer == layer.id) {
                         val cell = 32f
                         for (y in 0 until kotlin.math.ceil(box.height() / cell).toInt()) {
@@ -133,7 +136,10 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
                         canvas.drawRoundRect(box, 24f, 24f, paint)
                         text(canvas, layer.copy(text = "Add ${layer.slot ?: "a"} photo", fontSize = 37f), box)
                     }
-                    if (layer.stroke > 0) outline(canvas, box, layer.strokeColor.toInt(), layer.stroke)
+                    canvas.restoreToCount(maskSave)
+                    if (layer.stroke > 0) canvas.drawPath(mask, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = layer.strokeColor.toInt(); style = Paint.Style.STROKE; strokeWidth = layer.stroke
+                    })
                 }
                 LayerKind.TEXT -> {
                     textBackdrop(canvas, layer, box, bitmaps)
@@ -254,6 +260,25 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
         val save = canvas.save()
         canvas.clipRect(box)
         canvas.translate(box.left + padding, top)
+        if (layer.extrusion > 0f) {
+            paint.color = layer.extrusionColor.toInt()
+            for (depth in layer.extrusion.coerceIn(0f, 24f).toInt() downTo 1) {
+                canvas.save()
+                canvas.translate(depth.toFloat(), depth.toFloat())
+                layout.draw(canvas)
+                canvas.restore()
+            }
+            paint.color = layer.color.toInt()
+        }
+        if (layer.outerStroke > 0f) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.strokeWidth = (layer.stroke + layer.outerStroke) * 2f
+            paint.color = layer.outerStrokeColor.toInt()
+            layout.draw(canvas)
+            paint.style = Paint.Style.FILL
+            paint.color = layer.color.toInt()
+        }
         if (layer.stroke > 0) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = layer.stroke * 2
@@ -567,9 +592,17 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
 
     private fun backdrop(canvas: Canvas, background: Backdrop, box: RectF, bitmaps: Map<String, Bitmap>) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        if (background.top != background.bottom) {
-            paint.shader = LinearGradient(box.left, box.top, box.right, box.bottom,
-                background.top.toInt(), background.bottom.toInt(), Shader.TileMode.CLAMP)
+        if (background.top != background.bottom || background.middle != null) {
+            val colors = if (background.middle == null) intArrayOf(background.top.toInt(), background.bottom.toInt())
+                else intArrayOf(background.top.toInt(), background.middle.toInt(), background.bottom.toInt())
+            val radians = Math.toRadians(background.angle.toDouble())
+            val dx = kotlin.math.cos(radians).toFloat()
+            val dy = kotlin.math.sin(radians).toFloat()
+            val reach = (kotlin.math.abs(dx) * box.width() + kotlin.math.abs(dy) * box.height()) / 2f
+            paint.shader = if (background.radial) RadialGradient(box.centerX(), box.centerY(),
+                (kotlin.math.hypot(box.width(), box.height()) / 2f).coerceAtLeast(1f), colors, null, Shader.TileMode.CLAMP)
+            else LinearGradient(box.centerX() - dx * reach, box.centerY() - dy * reach,
+                box.centerX() + dx * reach, box.centerY() + dy * reach, colors, null, Shader.TileMode.CLAMP)
         } else paint.color = background.top.toInt()
         canvas.drawRect(box, paint)
         paint.shader = null
@@ -599,7 +632,41 @@ class PosterRenderer(private val context: Context, private val store: ProjectSto
         })
     }
 
+    private fun photoMaskPath(style: String, box: RectF): Path = Path().apply {
+        when (style) {
+            "Oval" -> addOval(box, Path.Direction.CW)
+            "Rounded" -> addRoundRect(box, min(box.width(), box.height()) * .15f, min(box.width(), box.height()) * .15f, Path.Direction.CW)
+            "Shield" -> { moveTo(box.left, box.top); lineTo(box.right, box.top); lineTo(box.right, box.centerY());
+                quadTo(box.right, box.bottom * .65f, box.centerX(), box.bottom)
+                quadTo(box.left, box.bottom * .65f, box.left, box.centerY()); close() }
+            "Heart" -> { moveTo(box.centerX(), box.bottom); cubicTo(box.left, box.centerY(), box.left, box.top, box.centerX(), box.top + box.height() * .25f);
+                cubicTo(box.right, box.top, box.right, box.centerY(), box.centerX(), box.bottom); close() }
+            else -> addRect(box, Path.Direction.CW)
+        }
+    }
+
     private fun shape(canvas: Canvas, layer: PosterLayer, box: RectF, paint: Paint) {
+        if (layer.style == "Freehand") {
+            for (stroke in layer.drawing) {
+                val points = stroke.points
+                if (points.isEmpty()) continue
+                paint.color = stroke.color.toInt()
+                paint.strokeWidth = stroke.width
+                paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeJoin = Paint.Join.ROUND
+                if (points.size == 1) {
+                    paint.style = Paint.Style.FILL
+                    canvas.drawCircle(points.first().x, points.first().y, stroke.width / 2f, paint)
+                } else {
+                    paint.style = Paint.Style.STROKE
+                    canvas.drawPath(Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                    }, paint)
+                }
+            }
+            return
+        }
         fun draw() = when (layer.style) {
             "Circle" -> canvas.drawOval(box, paint)
             "Rounded" -> canvas.drawRoundRect(box, 42f, 42f, paint)

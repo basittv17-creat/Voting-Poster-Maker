@@ -71,6 +71,14 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
             Tool("Flip H") { update { it.copy(flipX = !it.flipX) } }
             Tool("Flip V") { update { it.copy(flipY = !it.flipY) } }
         }
+        Text("Photo mask")
+        ToolRow {
+            listOf("Rectangle", "Oval", "Rounded", "Shield", "Heart").forEach { mask ->
+                FilterChip(layer.photoMask == mask, { update { it.copy(photoMask = mask) } }, label = { Text(mask) })
+            }
+        }
+        Text("Photo border color")
+        Swatches { color -> update { it.copy(strokeColor = color, stroke = it.stroke.coerceAtLeast(4f)) } }
         if (layer.asset != null) ToolRow {
             Tool("Crop") { panel("Crop") }
             Tool("Adjust") { panel("Adjust") }
@@ -169,6 +177,11 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
             Adjustment("Text padding", layer.textPadding, 0f..60f) { value ->
                 update { it.copy(textPadding = value) }
             }
+            Text("3D depth and double outline")
+            Adjustment("Extrusion depth", layer.extrusion, 0f..24f) { v -> update { it.copy(extrusion = v) } }
+            ColorHexEditor("Extrusion color", layer.extrusionColor) { v -> update { it.copy(extrusionColor = v) } }
+            Adjustment("Outer outline", layer.outerStroke, 0f..16f) { v -> update { it.copy(outerStroke = v) } }
+            ColorHexEditor("Outer outline color", layer.outerStrokeColor) { v -> update { it.copy(outerStrokeColor = v) } }
             Text("Text background")
             BackgroundTools { backdrop -> update { it.copy(backdrop = backdrop) } }
             Adjustment("Background roundness", layer.textBackgroundRadius, 0f..140f) { value ->
@@ -222,6 +235,8 @@ fun LayerTools(layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit, 
         layer.stroke, 0f..22f) { value -> update { it.copy(stroke = value) } }
     Adjustment(if (layer.kind == LayerKind.TEXT || layer.kind == LayerKind.VS) "Text shadow blur" else "Shadow",
         layer.shadow, 0f..22f) { value -> update { it.copy(shadow = value) } }
+    Adjustment("Position X", layer.x, 0f..1200f) { v -> update { it.copy(x = v) } }
+    Adjustment("Position Y", layer.y, 0f..900f) { v -> update { it.copy(y = v) } }
     Text("Smart canvas alignment")
     ToolRow {
         Tool("Left") { update { it.alignToCanvas(horizontal = "left") } }
@@ -393,6 +408,14 @@ fun CanvasTools(document: PosterDocument, vm: EditorViewModel) {
     var title by remember(document.id, document.title) { mutableStateOf(document.title) }
     OutlinedTextField(title, { title = it.take(100) }, label = { Text("Design name") }, modifier = Modifier.fillMaxWidth())
     Tool("Save name") { if (title.isNotBlank()) vm.edit { it.copy(title = title.trim()) } }
+    var customWidth by remember(document.id, document.width) { mutableStateOf(document.width.toString()) }
+    var customHeight by remember(document.id, document.height) { mutableStateOf(document.height.toString()) }
+    OutlinedTextField(customWidth, { customWidth = it.filter(Char::isDigit).take(4) }, label = { Text("Custom width (px)") })
+    OutlinedTextField(customHeight, { customHeight = it.filter(Char::isDigit).take(4) }, label = { Text("Custom height (px)") })
+    val w = customWidth.toIntOrNull()
+    val h = customHeight.toIntOrNull()
+    Button(onClick = { if (w != null && h != null) vm.edit { it.copy(width = w, height = h) } },
+        enabled = w != null && h != null && w in 128..8192 && h in 128..8192) { Text("Apply custom size") }
     ToolRow {
         legacyCanvasPresets.forEach { preset ->
             FilterChip(
@@ -402,4 +425,19 @@ fun CanvasTools(document: PosterDocument, vm: EditorViewModel) {
             )
         }
     }
+}
+
+@Composable
+internal fun GradientStudio(current: Backdrop, apply: (Backdrop) -> Unit) {
+    Text("Custom gradient")
+    ColorHexEditor("Start color", current.top) { apply(current.copy(top = it, image = null)) }
+    ColorHexEditor("End color", current.bottom) { apply(current.copy(bottom = it, image = null)) }
+    ToolRow {
+        FilterChip(current.radial, { apply(current.copy(radial = !current.radial, image = null)) }, label = { Text("Radial gradient") })
+        Tool(if (current.middle == null) "Add middle color" else "Remove middle color") {
+            apply(current.copy(middle = if (current.middle == null) 0xffd4af37 else null, image = null))
+        }
+    }
+    current.middle?.let { color -> ColorHexEditor("Middle color", color) { apply(current.copy(middle = it, image = null)) } }
+    if (!current.radial) Adjustment("Gradient angle", current.angle, 0f..360f) { apply(current.copy(angle = it, image = null)) }
 }
