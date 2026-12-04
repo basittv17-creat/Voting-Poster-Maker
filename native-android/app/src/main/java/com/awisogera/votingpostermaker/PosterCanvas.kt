@@ -101,16 +101,11 @@ fun PosterCanvas(
             val onPoster = point.x in 0f..1200f && point.y in 0f..900f
             val layer = if (!moveCanvas && onPoster) liveDocument.hit(point.x, point.y) else null
             if (BuildConfig.DEBUG) Log.d("VPM_GESTURE", "down screen=${down.position} design=${point.x},${point.y} onPoster=$onPoster hit=${layer?.name} enabled=$inputEnabled moveCanvas=$moveCanvas")
-            if (!moveCanvas) {
-                vm.select(layer?.id)
-                notify(layer, false)
-            }
-
             var moved = false
             var travel = Offset.Zero
             var gestureZoom = liveZoom
             var gesturePan = livePan
-            vm.startGesture()
+            var editingLayer = false
             try {
                 do {
                     val event = awaitPointerEvent()
@@ -119,9 +114,17 @@ fun PosterCanvas(
                     val rotation = event.calculateRotation()
                     travel += gesturePanDelta
                     if (BuildConfig.DEBUG) Log.d("VPM_GESTURE", "pan=$gesturePanDelta travel=$travel")
-                    if (!moved && (travel.getDistance() > viewConfiguration.touchSlop ||
-                                kotlin.math.abs(1f - gestureZoomDelta) > .025f ||
-                                kotlin.math.abs(rotation) > 3f)) moved = true
+                    val startedMoving = !moved && (travel.getDistance() > viewConfiguration.touchSlop ||
+                        kotlin.math.abs(1f - gestureZoomDelta) > .025f ||
+                        kotlin.math.abs(rotation) > 3f)
+                    if (startedMoving) {
+                        moved = true
+                        if (layer != null) {
+                            vm.select(layer.id)
+                            vm.startGesture()
+                            editingLayer = true
+                        }
+                    }
 
                     if (moved && moveCanvas) {
                         gestureZoom = (gestureZoom * gestureZoomDelta).coerceIn(1f, 4f)
@@ -136,10 +139,11 @@ fun PosterCanvas(
                         )
                         updateViewport(gestureZoom, gesturePan)
                     } else if (moved && layer != null) {
+                        val delta = if (startedMoving) travel else gesturePanDelta
                         vm.transform(
                             layer.id,
-                            gesturePanDelta.x * 1200f / designWidth,
-                            gesturePanDelta.y * 900f / designHeight,
+                            delta.x / designScale,
+                            delta.y / designScale,
                             gestureZoomDelta,
                             rotation,
                         )
@@ -149,13 +153,16 @@ fun PosterCanvas(
                     }
                 } while (event.changes.any { it.pressed })
             } finally {
-                vm.endGesture()
+                if (editingLayer) vm.endGesture()
             }
             if (BuildConfig.DEBUG) Log.d("VPM_GESTURE", "end moved=$moved hit=${layer?.name} travel=$travel")
-            if (!moved && !moveCanvas) {
-                // Commit the final tap selection as well as the pointer-down preview.
-                vm.select(layer?.id)
-                notify(layer, true)
+            if (!moveCanvas) {
+                if (!moved) {
+                    vm.select(layer?.id)
+                    notify(layer, true)
+                } else if (editingLayer) {
+                    notify(layer, false)
+                }
             }
         }
     }

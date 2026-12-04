@@ -150,7 +150,8 @@ class EditorNavigationTest {
                     tapDock("Redo")
                     persisted(store, seeded.id) { it.layers == transformed.layers }
                     expected = transformed.layers
-                }            }
+                }
+            }
         } finally {
             runBlocking { PosterDatabase.get(context).posters().delete(draft.id) }
             imported.forEach { store.asset(it).delete() }
@@ -332,37 +333,7 @@ class EditorNavigationTest {
     }
 
     private fun dragOnCanvas(startX: Int, startY: Int, deltaX: Int, deltaY: Int) {
-        val downTime = SystemClock.uptimeMillis()
-        val properties = MotionEvent.PointerProperties().apply {
-            id = 0
-            toolType = MotionEvent.TOOL_TYPE_FINGER
-        }
-        fun send(action: Int, x: Float, y: Float) {
-            val coordinates = MotionEvent.PointerCoords().apply {
-                this.x = x
-                this.y = y
-                pressure = 1f
-                size = .1f
-            }
-            val event = MotionEvent.obtain(
-                downTime, SystemClock.uptimeMillis(), action, 1,
-                arrayOf(properties), arrayOf(coordinates), 0, 0,
-                1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
-            )
-            try {
-                assertTrue("Android rejected drag action $action", automation.injectInputEvent(event, true))
-            } finally { event.recycle() }
-            SystemClock.sleep(30)
-        }
-        send(MotionEvent.ACTION_DOWN, startX.toFloat(), startY.toFloat())
-        for (step in 1..8) {
-            send(
-                MotionEvent.ACTION_MOVE,
-                startX + deltaX * step / 8f,
-                startY + deltaY * step / 8f,
-            )
-        }
-        send(MotionEvent.ACTION_UP, (startX + deltaX).toFloat(), (startY + deltaY).toFloat())
+        shell("input swipe $startX $startY ${startX + deltaX} ${startY + deltaY} 400")
     }
 
     private fun pinchAndRotate(centerX: Int, centerY: Int) {
