@@ -198,7 +198,9 @@ class EditorNavigationTest {
                 assertDockRemainsBottomAnchored()
                 assertEquals(pinned, bounds("Photo toolbar Back"))
                 assertTrue(bounds("Editor panel").bottom <= dock.top)
-                assertTrue(bounds("Poster canvas").bottom <= bounds("Editor panel").top)
+                awaitCondition("Poster canvas overlapped the editor panel") {
+                    bounds("Poster canvas").bottom <= bounds("Editor panel").top
+                }
                 capture("photo-dock.png")
                 tap("Auto remove")
                 awaitText("Preview background removal")

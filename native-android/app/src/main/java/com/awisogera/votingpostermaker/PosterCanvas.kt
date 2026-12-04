@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -169,58 +168,56 @@ fun PosterCanvas(
     }
 
     val accessibility = if (vm == null) Modifier else Modifier.semantics { contentDescription = "Poster canvas" }
-    Box(modifier.then(gestures).then(accessibility)) {
-        Canvas(Modifier.matchParentSize()) {
-            val ratio = min(size.width / document.width, size.height / document.height)
-            val viewportWidth = ratio * document.width * zoom
-            val viewportHeight = ratio * document.height * zoom
-            val viewportLeft = (size.width - viewportWidth) / 2f + pan.x
-            val viewportTop = (size.height - viewportHeight) / 2f + pan.y
-            drawRect(
-                Color(0xff0e1528),
-                Offset(viewportLeft, viewportTop),
-                androidx.compose.ui.geometry.Size(viewportWidth, viewportHeight),
+    Canvas(modifier.then(gestures).then(accessibility)) {
+        val ratio = min(size.width / document.width, size.height / document.height)
+        val viewportWidth = ratio * document.width * zoom
+        val viewportHeight = ratio * document.height * zoom
+        val viewportLeft = (size.width - viewportWidth) / 2f + pan.x
+        val viewportTop = (size.height - viewportHeight) / 2f + pan.y
+        drawRect(
+            Color(0xff0e1528),
+            Offset(viewportLeft, viewportTop),
+            androidx.compose.ui.geometry.Size(viewportWidth, viewportHeight),
+        )
+
+        val designScale = min(viewportWidth / 1200f, viewportHeight / 900f)
+        val designWidth = 1200f * designScale
+        val designHeight = 900f * designScale
+        val designLeft = viewportLeft + (viewportWidth - designWidth) / 2f
+        val designTop = viewportTop + (viewportHeight - designHeight) / 2f
+
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            val save = native.save()
+            native.clipRect(0f, 0f, size.width, size.height)
+            native.save()
+            native.clipRect(viewportLeft, viewportTop, viewportLeft + viewportWidth, viewportTop + viewportHeight)
+            renderer.drawBackdrop(
+                native,
+                document.background,
+                RectF(viewportLeft, viewportTop, viewportLeft + viewportWidth, viewportTop + viewportHeight),
+                images,
             )
+            native.restore()
 
-            val designScale = min(viewportWidth / 1200f, viewportHeight / 900f)
-            val designWidth = 1200f * designScale
-            val designHeight = 900f * designScale
-            val designLeft = viewportLeft + (viewportWidth - designWidth) / 2f
-            val designTop = viewportTop + (viewportHeight - designHeight) / 2f
-
-            drawIntoCanvas { canvas ->
-                val native = canvas.nativeCanvas
-                val save = native.save()
-                native.clipRect(0f, 0f, size.width, size.height)
-                native.save()
-                native.clipRect(viewportLeft, viewportTop, viewportLeft + viewportWidth, viewportTop + viewportHeight)
-                renderer.drawBackdrop(
-                    native,
-                    document.background,
-                    RectF(viewportLeft, viewportTop, viewportLeft + viewportWidth, viewportTop + viewportHeight),
-                    images,
-                )
-                native.restore()
-
-                native.save()
-                native.translate(designLeft, designTop)
-                native.scale(designScale, designScale)
-                renderer.draw(
-                    native,
-                    document,
-                    images,
-                    editing = true,
-                    checkerboardLayer = checkerboardLayer,
-                    drawBackground = false,
-                )
-                if (showGrid) {
-                    val paint = android.graphics.Paint().apply { color = 0x75ffffff; strokeWidth = 2f }
-                    for (x in listOf(300f, 600f, 900f)) native.drawLine(x, 0f, x, 900f, paint)
-                    for (y in listOf(225f, 450f, 675f)) native.drawLine(0f, y, 1200f, y, paint)
-                }
-                native.restore()
-                native.restoreToCount(save)
+            native.save()
+            native.translate(designLeft, designTop)
+            native.scale(designScale, designScale)
+            renderer.draw(
+                native,
+                document,
+                images,
+                editing = true,
+                checkerboardLayer = checkerboardLayer,
+                drawBackground = false,
+            )
+            if (showGrid) {
+                val paint = android.graphics.Paint().apply { color = 0x75ffffff; strokeWidth = 2f }
+                for (x in listOf(300f, 600f, 900f)) native.drawLine(x, 0f, x, 900f, paint)
+                for (y in listOf(225f, 450f, 675f)) native.drawLine(0f, y, 1200f, y, paint)
             }
+            native.restore()
+            native.restoreToCount(save)
         }
     }
 }

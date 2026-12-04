@@ -13,7 +13,7 @@ capture_failure() {
     adb exec-out run-as com.awisogera.votingpostermaker cat cache/navigation-failure.png > navigation-failure.png || true
     adb shell dumpsys activity activities > failure-activities.txt || true
     adb logcat -d -t 400 > failure-logcat.txt || true
-    adb logcat -d -s VPM_GESTURE:D >> failure-logcat.txt || true
+    adb logcat -d -s VPM_GESTURE:D | tee -a failure-logcat.txt || true
   fi
 }
 trap capture_failure EXIT
