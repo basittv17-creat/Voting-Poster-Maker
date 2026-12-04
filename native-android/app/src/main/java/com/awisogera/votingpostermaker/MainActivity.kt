@@ -621,8 +621,9 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                             dismissPanel()
                             pick(photo.id)
                         }
+                        Tool("Mask", "Photo Mask") { openPanel("Tool: Photo Mask") }
+                        Tool("Border", "Photo Border") { openPanel("Tool: Photo Border") }
                         if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
-                        photoToolSections.take(2).forEach { label -> Tool(label) { openPanel("Tool: $label") } }
                         Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
                         Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
                         Tool("Backgrounds") { openPanel("Photo Background") }
@@ -731,10 +732,13 @@ fun ToolRow(
 }
 
 @Composable
-fun Tool(label: String, action: () -> Unit) {
+fun Tool(label: String, action: () -> Unit) = Tool(label, label, action)
+
+@Composable
+private fun Tool(label: String, description: String, action: () -> Unit) {
     OutlinedButton(
         onClick = action,
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = label },
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) { Text(label) }
 }

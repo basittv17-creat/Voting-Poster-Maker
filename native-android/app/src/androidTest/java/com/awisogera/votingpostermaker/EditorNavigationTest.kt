@@ -114,7 +114,7 @@ class EditorNavigationTest {
                 }
                 draft.copy(layers = layers).also { store.save(it) }
             }
-            ActivityScenario.launch(MainActivity::class.java).use {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 awaitText("Create a poster")
                 tap("My Designs")
                 tap(seeded.title)
@@ -131,7 +131,7 @@ class EditorNavigationTest {
 
                     val (startX, startY) = centerOnCanvas(layer)
                     Log.i("VPM_GESTURE", "Test drag ${layer.name} at ($startX,$startY)")
-                    dragOnCanvas(startX, startY, 64, 0)
+                    dragOnCanvas(scenario, startX, startY, 64)
                     val moved = persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
                     assertEquals(expected.filterNot { it.id == layer.id }, moved.layers.filterNot { it.id == layer.id })
                     tapDock("Undo")
@@ -140,7 +140,7 @@ class EditorNavigationTest {
                     persisted(store, seeded.id) { it.layers == moved.layers }
                     val movedLayer = moved.layers.first { it.id == layer.id }
                     val (pinchX, pinchY) = centerOnCanvas(movedLayer)
-                    pinchAndRotate(pinchX, pinchY)
+                    pinchAndRotate(scenario, pinchX, pinchY)
                     val transformed = persisted(store, seeded.id) {
                         val actual = it.layers.first { candidate -> candidate.id == layer.id }
                         actual.scale > movedLayer.scale * 1.1f && abs(actual.rotation - movedLayer.rotation) > 10f
@@ -333,11 +333,33 @@ class EditorNavigationTest {
         SystemClock.sleep(120)
     }
 
-    private fun dragOnCanvas(startX: Int, startY: Int, deltaX: Int, deltaY: Int) {
-        shell("input swipe $startX $startY ${startX + deltaX} ${startY + deltaY} 400")
+    private fun dispatchGestureEvent(scenario: ActivityScenario<MainActivity>, event: MotionEvent) {
+        try {
+            scenario.onActivity { activity ->
+                val screenOrigin = IntArray(2)
+                activity.window.decorView.getLocationOnScreen(screenOrigin)
+                event.offsetLocation(-screenOrigin[0].toFloat(), -screenOrigin[1].toFloat())
+                activity.dispatchTouchEvent(event)
+            }
+        } finally {
+            event.recycle()
+        }
+        SystemClock.sleep(35)
     }
 
-    private fun pinchAndRotate(centerX: Int, centerY: Int) {
+    private fun dragOnCanvas(scenario: ActivityScenario<MainActivity>, startX: Int, startY: Int, deltaX: Int) {
+        val downTime = SystemClock.uptimeMillis()
+        fun send(action: Int, x: Float) {
+            val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, startY.toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            dispatchGestureEvent(scenario, event)
+        }
+        send(MotionEvent.ACTION_DOWN, startX.toFloat())
+        for (step in 1..8) send(MotionEvent.ACTION_MOVE, startX + deltaX * step / 8f)
+        send(MotionEvent.ACTION_UP, (startX + deltaX).toFloat())
+    }
+
+    private fun pinchAndRotate(scenario: ActivityScenario<MainActivity>, centerX: Int, centerY: Int) {
         val downTime = SystemClock.uptimeMillis()
         val properties = Array(2) { index ->
             MotionEvent.PointerProperties().apply {
@@ -360,10 +382,7 @@ class EditorNavigationTest {
                 properties.copyOfRange(0, fingers), coordinates, 0, 0,
                 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
             )
-            try {
-                assertTrue("Android rejected touch action $action", automation.injectInputEvent(event, true))
-            } finally { event.recycle() }
-            SystemClock.sleep(25)
+            dispatchGestureEvent(scenario, event)
         }
         val indexOne = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
         send(MotionEvent.ACTION_DOWN, 1, 16f, 0.0)
@@ -521,6 +540,15 @@ class EditorNavigationTest {
                 visible()?.let { node ->
                     click(node)
                     return
+                }
+                val scroll = nodes().firstOrNull { node ->
+                    node.isVisibleToUser && node.isScrollable && hasLabel(node, "Editor tool strip")
+                }
+                val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                if (scroll?.performAction(action) == true) {
+                    SystemClock.sleep(350)
+                    return@repeat
                 }
                 val start = if (forward) strip.right - 20 else strip.left + 20
                 val end = if (forward) strip.left + 20 else strip.right - 20
