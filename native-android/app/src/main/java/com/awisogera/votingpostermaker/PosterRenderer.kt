@@ -18,7 +18,7 @@ private val legacyFrameAssets = setOf("green_gold", "tagda_muqabla")
 class PosterRenderer(private val context: Context, private val store: ProjectStore) {
     // Imported fonts are small, but a user can import many over a long editing session.
     // Keep only the most recently used faces instead of retaining them indefinitely.
-    private val importedTypefaces = LruCache<String, Typeface>(24)()
+    private val importedTypefaces = LruCache<String, Typeface>(24)
 
     fun load(key: String, maxEdge: Int): Bitmap? {
         val bundled = key.startsWith("frame:")
