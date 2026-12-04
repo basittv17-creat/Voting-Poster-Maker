@@ -75,6 +75,7 @@ private fun PosterApp(vm: EditorViewModel) {
     var startupHandled by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SavedPoster?>(null) }
     var templateQuery by rememberSaveable { mutableStateOf("") }
+    var candidateCount by rememberSaveable { mutableIntStateOf(2) }
     var projectQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(resume, hasLaunched, savedProjects, screen) {
         val savedProjectsSnapshot = savedProjects
@@ -127,10 +128,10 @@ private fun PosterApp(vm: EditorViewModel) {
                     Text("Create a poster", style = MaterialTheme.typography.headlineLarge)
                     OutlinedButton(onClick = { screen = "projects" }, modifier = Modifier.fillMaxWidth()) { Text("My Designs") }
                     ModeCard(PosterMode.VOTING, "Design a side-by-side poster with two photos.", Color(0xff183876)) {
-                        mode = PosterMode.VOTING; screen = "gallery"
+                        mode = PosterMode.VOTING; candidateCount = 2; templateQuery = ""; screen = "gallery"
                     }
                     ModeCard(PosterMode.SINGLE, "Design a campaign, event or announcement around one photo.", Color(0xff48247a)) {
-                        mode = PosterMode.SINGLE; screen = "gallery"
+                        mode = PosterMode.SINGLE; templateQuery = ""; screen = "gallery"
                     }
                     Row {
                         TextButton(onClick = { screen = "settings" }) { Text("Settings") }
@@ -141,7 +142,20 @@ private fun PosterApp(vm: EditorViewModel) {
                 "gallery" -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(mode.title, style = MaterialTheme.typography.headlineMedium)
                     OutlinedTextField(templateQuery, { templateQuery = it }, label = { Text("Search templates") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    templates(mode).filter { it.name.contains(templateQuery.trim(), ignoreCase = true) }.forEach { template ->
+                    if (mode == PosterMode.VOTING) {
+                        Text("Choose number of people (2 by default)")
+                        ToolRow {
+                            listOf(2, 3, 4).forEach { count ->
+                                FilterChip(candidateCount == count, { candidateCount = count }, label = { Text("$count people") })
+                            }
+                        }
+                    }
+                    val matchingTemplates = templates(mode).filter {
+                        (mode != PosterMode.VOTING || it.photoCount(mode) == candidateCount) &&
+                            it.name.contains(templateQuery.trim(), ignoreCase = true)
+                    }
+                    if (matchingTemplates.isEmpty()) Text("No matching templates.")
+                    matchingTemplates.forEach { template ->
                         val preview = remember(template, mode) { template.create(mode) }
                         Card(onClick = { vm.open(template.create(mode)); screen = "editor" }) {
                             PosterCanvas(preview, vm.renderer, Modifier.fillMaxWidth().height(150.dp))
@@ -264,7 +278,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
     val selected = document.selected
     val photo = selected?.takeIf { it.kind == LayerKind.PHOTO && it.visible && !it.locked }
     val toolStripScroll = rememberScrollState()
-    LaunchedEffect(photo?.id) { toolStripScroll.scrollTo(0) }
+    LaunchedEffect(selected?.id) { toolStripScroll.scrollTo(0) }
     val activePreview = preview?.takeIf { it.documentId == document.id && it.layerId == photo?.id }
     var refine by remember(document.id, photo?.id) { mutableStateOf(false) }
     var showOriginal by remember(activePreview?.image) { mutableStateOf(false) }
@@ -420,7 +434,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     Column(Modifier.fillMaxWidth().heightIn(max = panelHeight)
                         .semantics { contentDescription = "Editor panel" }.verticalScroll(rememberScrollState()).padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (panel == "Selection") selected?.name ?: "Selection" else panel, Modifier.weight(1f),
+                            Text(if (panel == "Selection") selected?.name ?: "Selection" else panel.removePrefix("Tool: "), Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleMedium)
                             TextButton(onClick = ::dismissPanel) { Text("Close") }
                         }
@@ -463,7 +477,6 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                             "Layers" -> LayersPanel(document, vm) { panel = "Selection" }
                             "Background" -> {
                                 BackgroundTools { bg -> vm.edit { it.copy(background = bg) } }
-                                GradientStudio(document.background) { bg -> vm.edit { it.copy(background = bg) } }
                                 Tool("Import background") { pick("global") }
                             }
                             "Photo Background" -> {
@@ -472,12 +485,13 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                                     Text("Select an unlocked photo to change its background.")
                                 } else {
                                     BackgroundTools { bg -> vm.layer(photo.id) { it.copy(backdrop = bg) } }
-                                    GradientStudio(photo.backdrop) { bg -> vm.layer(photo.id) { it.copy(backdrop = bg) } }
                                     Tool("Import background") { pick("background:${photo.id}") }
                                 }
                             }
                             "Elements" -> ElementTools(vm)
                             "Drawing" -> DrawingStudio { layer -> vm.add(layer); panel = "Selection" }
+                            "Gradient Studio" -> GradientStudio(document.background) { bg -> vm.edit { it.copy(background = bg) } }
+                            "Photo Gradient" -> if (photo != null) GradientStudio(photo.backdrop) { bg -> vm.layer(photo.id) { it.copy(backdrop = bg) } }
                             "3D Backgrounds" -> {
                                 val textLayer = selected?.takeIf { it.kind == LayerKind.TEXT && !it.locked }
                                 if (textLayer == null) {
@@ -560,6 +574,9 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                                 }
                                 if (exporting) LinearProgressIndicator(Modifier.fillMaxWidth())
                             }
+                            else -> if (selected != null && panel.startsWith("Tool: ")) {
+                                NamedLayerTool(panel.removePrefix("Tool: "), selected, vm, ::pick)
+                            }
                         }
                     }
                 }
@@ -615,8 +632,32 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                             vm.edit { it.resetPhotoToSlot(photo.id) }
                         }
                         Tool("Adjust") { openPanel("Adjust") }
+                        Tool("Photo Gradient") { openPanel("Photo Gradient") }
+                        (photoToolSections + commonToolSections).forEach { label -> Tool(label) { openPanel("Tool: $label") } }
                         Tool("Layer options") { openPanel("Selection") }
                     }
+            } else if (selected != null && !selected.locked && selected.kind == LayerKind.TEXT) {
+                TextButton(onClick = { dismissPanel(); vm.select(null) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Back") }
+                ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
+                    Tool("Undo") { dismissPanel(); vm.undo() }
+                    Tool("Redo") { dismissPanel(); vm.redo() }
+                    textToolSections.forEach { label -> Tool(label) { openPanel("Tool: $label") } }
+                    Tool("Bold") { vm.layer(selected.id) { it.copy(bold = !it.bold) } }
+                    Tool("Italic") { vm.layer(selected.id) { it.copy(italic = !it.italic) } }
+                    Tool("Underline") { vm.layer(selected.id) { it.copy(underline = !it.underline) } }
+                    Tool("Strikethrough") { vm.layer(selected.id) { it.copy(strikethrough = !it.strikethrough) } }
+                    Tool("Auto Fit") { vm.layer(selected.id) { it.copy(autoFitText = !it.autoFitText) } }
+                    Tool("Import Font") { pick("font:${selected.id}") }
+                    Tool("Reset Text Style") { vm.layer(selected.id) { it.resetTextStyle() } }
+                    commonToolSections.forEach { label -> Tool(label) { openPanel("Tool: $label") } }
+                    Tool("Duplicate") { vm.add(selected.duplicate()); openPanel("Tool: Edit Text") }
+                    Tool("Copy layer") { vm.copyLayer(selected) }
+                    Tool("Forward") { vm.reorder(selected.id, 1) }
+                    Tool("Backward") { vm.reorder(selected.id, -1) }
+                    Tool("Lock") { vm.layer(selected.id) { it.copy(locked = true) }; dismissPanel() }
+                    Tool("Delete") { vm.remove(selected); dismissPanel() }
+                    Tool("Layer options") { openPanel("Selection") }
+                }
             } else ToolRow(Modifier.weight(1f).semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
                 document.layers.filter { it.slot != null }.forEach { photoLayer ->
                     Tool(photoLayer.slot ?: "Photo") {
@@ -628,9 +669,11 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 Tool("Undo", vm::undo)
                 Tool("Redo", vm::redo)
                 Tool("Background") { panel = "Background" }
+                Tool("Gradient Studio") { panel = "Gradient Studio" }
+                Tool("Import Background") { pick("global") }
                 Tool("Text") {
                     vm.add(PosterLayer(kind = LayerKind.TEXT, name = "Text", width = 820f, height = 230f, text = "Your headline", autoFitText = true))
-                    panel = "Selection"
+                    panel = "Tool: Edit Text"
                 }
                 Tool("3D Backgrounds") { panel = "3D Backgrounds" }
                 Tool("Elements") { panel = "Elements" }

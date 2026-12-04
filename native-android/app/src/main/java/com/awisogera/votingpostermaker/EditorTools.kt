@@ -441,3 +441,195 @@ internal fun GradientStudio(current: Backdrop, apply: (Backdrop) -> Unit) {
     current.middle?.let { color -> ColorHexEditor("Middle color", color) { apply(current.copy(middle = it, image = null)) } }
     if (!current.radial) Adjustment("Gradient angle", current.angle, 0f..360f) { apply(current.copy(angle = it, image = null)) }
 }
+
+internal val textToolSections = listOf("Edit Text", "Fonts", "Font Size", "Text Color", "Text Gradient", "Text Background", "Text Styles", "3D Extrusion", "Extrusion Color", "Double Outline", "Outer Outline Color", "Outline Width", "Outline Color", "Shadow Blur", "Shadow Color", "Shadow X", "Shadow Y", "Text Alignment", "Vertical Alignment", "Text Direction", "Text Case", "Text Width", "Text Height", "Letter Spacing", "Line Spacing", "Text Padding")
+internal val photoToolSections = listOf("Photo Mask", "Photo Border", "Brightness", "Contrast", "Saturation", "Warmth", "Crop Zoom", "Crop X", "Crop Y", "Shadow Blur")
+internal val commonToolSections = listOf("Resize", "Rotation", "Opacity", "Position X", "Position Y", "Canvas Alignment", "Rename Layer")
+
+@Composable
+internal fun NamedLayerTool(section: String, layer: PosterLayer, vm: EditorViewModel, pick: (String) -> Unit) {
+    if (layer.locked) return
+    fun update(change: (PosterLayer) -> PosterLayer) = vm.layer(layer.id, change)
+    when (section) {
+        "Edit Text" -> {
+var text by remember(layer.id, layer.text) { mutableStateOf(layer.text) }
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.takeCodePoints(800) },
+            label = { Text("Text") },
+            supportingText = { Text(text.codePointCount(0, text.length).toString() + "/800 characters") },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            minLines = 2,
+            maxLines = 5,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(onClick = { update { it.copy(text = text) } }, enabled = text != layer.text) { Text("Apply text") }
+        }
+        "Fonts" -> {
+Text("Android font families")
+        ToolRow {
+            nativeTextFonts.forEach { (title, font) ->
+                FilterChip(
+                    selected = layer.fontAsset == null && layer.font == font,
+                    onClick = { update { it.copy(font = font, fontAsset = null) } },
+                    label = { Text(title) },
+                )
+            }
+        }
+        Text(if (layer.fontAsset == null) "Legacy-compatible fonts" else "Imported font active")
+        ToolRow {
+            // These older labels map to a smaller set of Android families; keep them as
+            // one-tap compatibility aliases instead of showing several chips as selected.
+            legacyTextFonts.forEach { (title, font) ->
+                Tool(title) { update { it.copy(font = font, fontAsset = null) } }
+            }
+            Tool("Import font") { pick("font:${layer.id}") }
+            if (layer.fontAsset != null) Tool("Use system font") {
+                update { it.copy(font = "sans-serif", fontAsset = null) }
+            }
+        }
+        }
+        "Text Alignment" -> {
+Text("Horizontal alignment")
+        ToolRow {
+            listOf("Start" to "start", "Center" to "center", "End" to "end").forEach { (label, value) ->
+                FilterChip(layer.textAlign == value, { update { it.copy(textAlign = value) } }, label = { Text(label) })
+            }
+        }
+        }
+        "Text Direction" -> {
+Text("Text direction")
+        ToolRow {
+            listOf("Auto" to "auto", "Left to right" to "ltr", "Right to left" to "rtl").forEach { (label, value) ->
+                FilterChip(layer.textDirection == value, { update { it.copy(textDirection = value) } }, label = { Text(label) })
+            }
+        }
+        }
+        "Vertical Alignment" -> {
+Text("Vertical alignment")
+        ToolRow {
+            listOf("Top" to "top", "Center" to "center", "Bottom" to "bottom").forEach { (label, value) ->
+                FilterChip(layer.verticalTextAlign == value, { update { it.copy(verticalTextAlign = value) } }, label = { Text(label) })
+            }
+        }
+        }
+        "Text Case" -> {
+Text("Text case")
+        ToolRow {
+            listOf("Original" to "original", "UPPERCASE" to "uppercase", "lowercase" to "lowercase", "Title case" to "title").forEach { (label, value) ->
+                FilterChip(layer.textCase == value, { update { it.copy(textCase = value) } }, label = { Text(label) })
+            }
+        }
+        }
+        "Text Styles" -> {
+ToolRow {
+            legacyTextPresets.forEach { preset -> Tool(preset.title) { update(preset::applyTo) } }
+        }
+        Text("Modern text styles")
+        ToolRow {
+            modernTextPresets.forEach { preset -> Tool(preset.title) { update(preset::applyTo) } }
+        }
+        }
+        "Text Background" -> {
+Text("Text background")
+            BackgroundTools { backdrop -> update { it.copy(backdrop = backdrop) } }
+            Adjustment("Background roundness", layer.textBackgroundRadius, 0f..140f) { value ->
+                update { it.copy(textBackgroundRadius = value) }
+            }
+            Text("Original text background styles")
+            ToolRow {
+                legacyTextBackgrounds.forEach { original ->
+                    Tool(original.title) { update { it.copy(backdrop = original.backdrop) } }
+                }
+                Tool("Remove background") { update { it.copy(backdrop = Backdrop(), textBackgroundRadius = 0f) } }
+            }
+        }
+        "Text Color" -> {
+Text("Text fill color")
+            Swatches(legacyTextColors) { color -> update { it.copy(color = color) } }
+            ColorHexEditor("Custom text color", layer.color) { color -> update { it.copy(color = color) } }
+        }
+        "Text Gradient" -> {
+Text("Gradient text accent")
+            Swatches { color -> update { it.copy(accent = color) } }
+            Tool("Use solid text fill") { update { it.copy(accent = 0L) } }
+            ColorHexEditor("Gradient accent color", layer.accent.takeIf { it != 0L } ?: 0xff64e5fb) { color ->
+                update { it.copy(accent = color) }
+            }
+        }
+        "Outline Color" -> {
+Text("Outline color")
+            Swatches(legacyTextStrokeColors + swatches.filterNot(legacyTextStrokeColors::contains)) { color ->
+                update { it.copy(strokeColor = color) }
+            }
+            ColorHexEditor("Custom outline color", layer.strokeColor) { color ->
+                update { it.copy(strokeColor = color) }
+            }
+        }
+        "Shadow Color" -> {
+Text("Shadow color")
+        Swatches { color -> update { it.copy(shadowColor = color) } }
+        ColorHexEditor("Custom shadow color", layer.shadowColor ?: layer.strokeColor) { color ->
+            update { it.copy(shadowColor = color) }
+        }
+        }
+        "Photo Mask" -> {
+Text("Photo mask")
+        ToolRow {
+            listOf("Rectangle", "Oval", "Rounded", "Shield", "Heart").forEach { mask ->
+                FilterChip(layer.photoMask == mask, { update { it.copy(photoMask = mask) } }, label = { Text(mask) })
+            }
+        }
+        }
+        "Canvas Alignment" -> {
+Text("Smart canvas alignment")
+    ToolRow {
+        Tool("Left") { update { it.alignToCanvas(horizontal = "left") } }
+        Tool("Center H") { update { it.alignToCanvas(horizontal = "center") } }
+        Tool("Right") { update { it.alignToCanvas(horizontal = "right") } }
+        Tool("Top") { update { it.alignToCanvas(vertical = "top") } }
+        Tool("Center V") { update { it.alignToCanvas(vertical = "center") } }
+        Tool("Bottom") { update { it.alignToCanvas(vertical = "bottom") } }
+    }
+    ToolRow {
+        Tool("Center on canvas") { update { it.alignToCanvas(horizontal = "center", vertical = "center") } }
+    }
+        }
+        "Font Size" -> Adjustment("Font Size", layer.fontSize, 12f..260f) { v -> update { it.copy(fontSize = v) } }
+        "Text Width" -> Adjustment("Text Width", layer.width, 120f..1200f) { v -> update { it.copy(width = v) } }
+        "Text Height" -> Adjustment("Text Height", layer.height, 80f..900f) { v -> update { it.copy(height = v) } }
+        "Line Spacing" -> Adjustment("Line Spacing", layer.lineSpacing, .5f..2.5f) { v -> update { it.copy(lineSpacing = v) } }
+        "Letter Spacing" -> Adjustment("Letter Spacing", layer.letterSpacing, -.08f..0.20f) { v -> update { it.copy(letterSpacing = v) } }
+        "Text Padding" -> Adjustment("Text Padding", layer.textPadding, 0f..60f) { v -> update { it.copy(textPadding = v) } }
+        "3D Extrusion" -> Adjustment("3D Extrusion", layer.extrusion, 0f..24f) { v -> update { it.copy(extrusion = v) } }
+        "Double Outline" -> Adjustment("Double Outline", layer.outerStroke, 0f..16f) { v -> update { it.copy(outerStroke = v) } }
+        "Outline Width" -> Adjustment("Outline Width", layer.stroke, 0f..22f) { v -> update { it.copy(stroke = v) } }
+        "Shadow Blur" -> Adjustment("Shadow Blur", layer.shadow, 0f..22f) { v -> update { it.copy(shadow = v) } }
+        "Shadow X" -> Adjustment("Shadow X", layer.shadowOffsetX, -30f..30f) { v -> update { it.copy(shadowOffsetX = v) } }
+        "Shadow Y" -> Adjustment("Shadow Y", layer.shadowOffsetY, -30f..30f) { v -> update { it.copy(shadowOffsetY = v) } }
+        "Resize" -> Adjustment("Resize", layer.scale, .15f..6f) { v -> update { it.copy(scale = v) } }
+        "Rotation" -> Adjustment("Rotation", layer.rotation, -360f..360f) { v -> update { it.copy(rotation = v) } }
+        "Opacity" -> Adjustment("Opacity", layer.opacity, 0f..1f) { v -> update { it.copy(opacity = v) } }
+        "Position X" -> Adjustment("Position X", layer.x, 0f..1200f) { v -> update { it.copy(x = v) } }
+        "Position Y" -> Adjustment("Position Y", layer.y, 0f..900f) { v -> update { it.copy(y = v) } }
+        "Brightness" -> Adjustment("Brightness", layer.brightness, -90f..90f) { v -> update { it.copy(brightness = v) } }
+        "Contrast" -> Adjustment("Contrast", layer.contrast, .2f..2f) { v -> update { it.copy(contrast = v) } }
+        "Saturation" -> Adjustment("Saturation", layer.saturation, 0f..2f) { v -> update { it.copy(saturation = v) } }
+        "Warmth" -> Adjustment("Warmth", layer.warmth, -55f..55f) { v -> update { it.copy(warmth = v) } }
+        "Crop Zoom" -> Adjustment("Crop Zoom", layer.cropZoom, .2f..4f) { v -> update { it.copy(cropZoom = v) } }
+        "Crop X" -> Adjustment("Crop X", layer.cropX, -1f..1f) { v -> update { it.copy(cropX = v) } }
+        "Crop Y" -> Adjustment("Crop Y", layer.cropY, -1f..1f) { v -> update { it.copy(cropY = v) } }
+        "Extrusion Color" -> ColorHexEditor("Extrusion Color", layer.extrusionColor) { v -> update { it.copy(extrusionColor = v) } }
+        "Outer Outline Color" -> ColorHexEditor("Outer Outline Color", layer.outerStrokeColor) { v -> update { it.copy(outerStrokeColor = v) } }
+        "Photo Border" -> {
+            Swatches { v -> update { it.copy(strokeColor = v, stroke = it.stroke.coerceAtLeast(4f)) } }
+            ColorHexEditor("Border color", layer.strokeColor) { v -> update { it.copy(strokeColor = v, stroke = it.stroke.coerceAtLeast(4f)) } }
+            Adjustment("Border width", layer.stroke, 0f..22f) { v -> update { it.copy(stroke = v) } }
+        }
+        "Rename Layer" -> {
+            var name by remember(layer.id, layer.name) { mutableStateOf(layer.name) }
+            OutlinedTextField(name, { name = it.take(80) }, label = { Text("Layer name") })
+            Tool("Rename") { if (name.isNotBlank()) update { it.copy(name = name.trim()) } }
+        }
+    }
+}

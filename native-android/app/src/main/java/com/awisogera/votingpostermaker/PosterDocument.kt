@@ -333,6 +333,13 @@ data class PosterTemplate(
     val defaultCompetitionLayout: Boolean = false,
     val layout: String = "",
 ) {
+    fun photoCount(mode: PosterMode): Int = when {
+        mode == PosterMode.SINGLE -> 1
+        layout == "triple" -> 3
+        layout == "four" -> 4
+        else -> 2
+    }
+
     fun create(mode: PosterMode): PosterDocument {
         if (layout.isNotEmpty()) return createPremium(mode)
         val photos = if (mode == PosterMode.VOTING) listOf(

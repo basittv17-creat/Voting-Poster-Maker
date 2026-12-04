@@ -419,4 +419,15 @@ class PosterDocumentTest {
             }
         }
     }
+
+    @Test fun votingGalleryCountsMatchIndependentPhotoSlots() {
+        val voting = templates(PosterMode.VOTING)
+        assertTrue(voting.any { it.photoCount(PosterMode.VOTING) == 2 })
+        assertTrue(voting.any { it.photoCount(PosterMode.VOTING) == 4 })
+        assertEquals(2, voting.first().photoCount(PosterMode.VOTING))
+        for (template in voting) {
+            assertEquals(template.photoCount(PosterMode.VOTING),
+                template.create(PosterMode.VOTING).layers.count { it.kind == LayerKind.PHOTO && it.slot != null })
+        }
+    }
 }
