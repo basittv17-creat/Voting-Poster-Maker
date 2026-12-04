@@ -497,19 +497,24 @@ class EditorNavigationTest {
         val strip = bounds("Editor tool strip")
         fun visible(): AccessibilityNodeInfo? {
             dismissPixelLauncherAnrIfVisible()
-            return nodes().firstOrNull { node ->
+            val candidates = nodes().filter { node ->
                 val rect = Rect().also(node::getBoundsInScreen)
-                node.isVisibleToUser && node.isClickable &&
-                    node.contentDescription?.toString() == label &&
-                    Rect.intersects(strip, rect)
+                node.isVisibleToUser && hasLabel(node, label) &&
+                    rect.width() >= 24 && rect.height() >= 12 && Rect.intersects(strip, rect)
             }
+            return candidates.firstOrNull { it.isClickable } ?: candidates.firstOrNull()
         }
         fun click(node: AccessibilityNodeInfo) {
-            // A clipped Compose node can report bounds over its neighbour's touch target.
-            // Use the exact button's accessibility action in the horizontally scrolling dock.
-            assertTrue("Dock button did not accept click: $label",
-                node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            // Compose can expose the label on a child of the button's action node.
+            val target = node.takeIf { it.isClickable } ?: node.parent?.takeIf { parent ->
+                val rect = Rect().also(parent::getBoundsInScreen)
+                parent.isClickable && rect.width() < strip.width() && Rect.intersects(strip, rect)
+            }
+            if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            } else {
+                touch(node, label)
+            }
         }
         for (forward in listOf(true, false)) {
             repeat(12) {
