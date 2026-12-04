@@ -530,7 +530,7 @@ class EditorNavigationTest {
             val candidates = nodes().filter { node ->
                 val rect = Rect().also(node::getBoundsInScreen)
                 node.isVisibleToUser && hasLabel(node, label) &&
-                    dock.contains(rect) && rect.width() >= 12 && rect.height() >= 12
+                    strip.contains(rect) && rect.width() >= 12 && rect.height() >= 12
             }
             return candidates.firstOrNull { it.isClickable } ?: candidates.firstOrNull()
         }

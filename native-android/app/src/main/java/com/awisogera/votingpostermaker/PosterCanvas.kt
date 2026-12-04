@@ -1,5 +1,6 @@
 package com.awisogera.votingpostermaker
 
+import android.util.Log
 import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.compose.foundation.Canvas
@@ -99,6 +100,7 @@ fun PosterCanvas(
             )
             val onPoster = point.x in 0f..1200f && point.y in 0f..900f
             val layer = if (!moveCanvas && onPoster) liveDocument.hit(point.x, point.y) else null
+            if (BuildConfig.DEBUG) Log.d("VPM_GESTURE", "down screen=${down.position} design=${point.x},${point.y} onPoster=$onPoster hit=${layer?.name} enabled=$inputEnabled moveCanvas=$moveCanvas")
             if (!moveCanvas) {
                 vm.select(layer?.id)
                 notify(layer, false)
@@ -116,6 +118,7 @@ fun PosterCanvas(
                     val gestureZoomDelta = event.calculateZoom()
                     val rotation = event.calculateRotation()
                     travel += gesturePanDelta
+                    if (BuildConfig.DEBUG) Log.d("VPM_GESTURE", "pan=$gesturePanDelta travel=$travel")
                     if (!moved && (travel.getDistance() > viewConfiguration.touchSlop ||
                                 kotlin.math.abs(1f - gestureZoomDelta) > .025f ||
                                 kotlin.math.abs(rotation) > 3f)) moved = true
@@ -148,6 +151,7 @@ fun PosterCanvas(
             } finally {
                 vm.endGesture()
             }
+            if (BuildConfig.DEBUG) Log.d("VPM_GESTURE", "end moved=$moved hit=${layer?.name} travel=$travel")
             if (!moved && !moveCanvas) {
                 // Commit the final tap selection as well as the pointer-down preview.
                 vm.select(layer?.id)
