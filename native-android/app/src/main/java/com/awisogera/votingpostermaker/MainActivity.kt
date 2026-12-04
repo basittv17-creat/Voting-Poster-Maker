@@ -617,6 +617,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
                 }
                 ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
+                        photoToolSections.take(2).forEach { label -> Tool(label) { openPanel("Tool: $label") } }
                         if (photo.asset != null) Tool("Remove BG") { openPanel("Remove BG") }
                         Tool(if (photo.asset == null) "Add photo" else "Replace photo") {
                             dismissPanel()
@@ -635,7 +636,7 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                         }
                         Tool("Adjust") { openPanel("Adjust") }
                         Tool("Photo Gradient") { openPanel("Photo Gradient") }
-                        (photoToolSections + commonToolSections).forEach { label -> Tool(label) { openPanel("Tool: $label") } }
+                        (photoToolSections.drop(2) + commonToolSections).forEach { label -> Tool(label) { openPanel("Tool: $label") } }
                         Tool("Import Photo Background") { pick("background:${photo.id}") }
                         Tool("Vignette") { vm.layer(photo.id) { it.copy(vignette = !it.vignette) } }
                         Tool("B&W") { vm.layer(photo.id) { it.copy(saturation = 0f) } }
@@ -676,6 +677,10 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                     Tool("Layer options") { openPanel("Selection") }
                 }
             } else ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
+                Tool("Text") {
+                    vm.add(PosterLayer(kind = LayerKind.TEXT, name = "Text", width = 820f, height = 230f, text = "Your headline", autoFitText = true))
+                    panel = "Tool: Edit Text"
+                }
                 document.layers.filter { it.slot != null }.forEach { photoLayer ->
                     Tool(photoLayer.slot ?: "Photo") {
                         vm.select(photoLayer.id)
@@ -688,10 +693,6 @@ private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewMod
                 Tool("Background") { panel = "Background" }
                 Tool("Gradient Studio") { panel = "Gradient Studio" }
                 Tool("Import Background") { pick("global") }
-                Tool("Text") {
-                    vm.add(PosterLayer(kind = LayerKind.TEXT, name = "Text", width = 820f, height = 230f, text = "Your headline", autoFitText = true))
-                    panel = "Tool: Edit Text"
-                }
                 Tool("3D Backgrounds") { panel = "3D Backgrounds" }
                 Tool("Shapes") { panel = "Shapes" }
                 Tool("Stickers") { panel = "Stickers" }

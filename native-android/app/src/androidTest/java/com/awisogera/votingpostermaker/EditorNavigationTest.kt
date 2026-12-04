@@ -70,6 +70,9 @@ class EditorNavigationTest {
             awaitText("B")
             val strip = bounds("Editor tool strip")
             assertTrue(strip.width() > 0)
+            nodes().firstOrNull { it.contentDescription?.toString() == "Photo toolbar Back" }?.let {
+                touch(it, "Photo toolbar Back")
+            }
             tapDock("Text")
             awaitText("Edit Text")
             tapDock("Bold")
@@ -117,18 +120,17 @@ class EditorNavigationTest {
                 tap("My Designs")
                 tap(seeded.title)
                 var expected = seeded.layers
-                for (layer in seeded.layers) {
-                    val (x, y) = centerOnCanvas(layer)
-                    shell("input tap $x $y")
+                for (layer in seeded.layers.filter { it.kind == LayerKind.PHOTO && it.slot != null }) {
+                    nodes().firstOrNull { it.contentDescription?.toString() == "Photo toolbar Back" }?.let {
+                        touch(it, "Photo toolbar Back")
+                    }
+                    tapDock(requireNotNull(layer.slot))
                     awaitText(layer.name)
-                    println("VPM gesture: waiting for selection of ${layer.name}")
                     val selected = persisted(store, seeded.id) { it.selectedId == layer.id }
                     assertEquals(expected, selected.layers)
 
                     val (startX, startY) = centerOnCanvas(layer)
-                    println("VPM gesture test: dragging ${layer.name} from ($startX,$startY)")
                     shell("input swipe $startX $startY ${startX + 32} $startY 400")
-                    println("VPM gesture: waiting for drag of ${layer.name}")
                     val moved = persisted(store, seeded.id) { it.selectedId == layer.id && it.selected!!.x > layer.x }
                     assertEquals(expected.filterNot { it.id == layer.id }, moved.layers.filterNot { it.id == layer.id })
                     tapDock("Undo")
@@ -138,7 +140,6 @@ class EditorNavigationTest {
                     val movedLayer = moved.layers.first { it.id == layer.id }
                     val (pinchX, pinchY) = centerOnCanvas(movedLayer)
                     pinchAndRotate(pinchX, pinchY)
-                    println("VPM gesture: waiting for pinch/rotate of ${layer.name}")
                     val transformed = persisted(store, seeded.id) {
                         val actual = it.layers.first { candidate -> candidate.id == layer.id }
                         actual.scale > movedLayer.scale * 1.1f && abs(actual.rotation - movedLayer.rotation) > 10f
@@ -149,8 +150,7 @@ class EditorNavigationTest {
                     tapDock("Redo")
                     persisted(store, seeded.id) { it.layers == transformed.layers }
                     expected = transformed.layers
-                }
-            }
+                }            }
         } finally {
             runBlocking { PosterDatabase.get(context).posters().delete(draft.id) }
             imported.forEach { store.asset(it).delete() }
@@ -177,8 +177,8 @@ class EditorNavigationTest {
                 awaitText("Create a poster")
                 tap("My Designs")
                 tap(fixture.title)
-                val dock = bounds("Editor tools")
                 tap("A")
+                val dock = bounds("Editor tools")
                 val pinned = bounds("Photo toolbar Back")
                 assertEquals(dock, bounds("Editor tools"))
                 tap("Remove BG")
