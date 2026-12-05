@@ -50,16 +50,40 @@ class PosterIntegrationTest {
             val b = template.slot(Side.B)
             assertTrue(a.right < b.left && a.top >= 0 && b.right <= 1000f)
             assertTrue(template.plate(Side.B).bottom <= 1000f)
+            image.eraseColor(Color.TRANSPARENT)
             renderer.draw(canvas, 256f, state, emptyMap(), captions, editor = false)
             val first = checksum(image)
             assertTrue("Duplicate: ${template.id}", tested.add(first))
+            image.eraseColor(Color.MAGENTA)
             renderer.draw(canvas, 256f, state, emptyMap(), captions, editor = false)
-            assertEquals(first, checksum(image))
+            assertEquals("Background depends on preceding draw: ${template.id}", first, checksum(image))
+            image.eraseColor(Color.TRANSPARENT)
             renderer.draw(canvas, 256f, state, emptyMap(), captions, editor = true)
             assertNotEquals(first, checksum(image))
         }
         image.recycle()
         assertEquals(50, tested.size)
+    }
+
+    @Test fun reusedRendererKeepsFreshBitmapsOpaqueAfterOutlinedVersus() {
+        val renderer = PosterRenderer(context.assets)
+        val first = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        val second = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        try {
+            // This family leaves the shared paint in STROKE mode after drawing the VS badge.
+            val studio = Templates.all.first { it.family == Family.STUDIO }
+            val state = EditorState(studio.id)
+            renderer.draw(Canvas(first), 256f, state, emptyMap(), captions, editor = false)
+            renderer.draw(Canvas(second), 256f, state, emptyMap(), captions, editor = false)
+            assertEquals(checksum(first), checksum(second))
+            val pixels = IntArray(second.width * second.height)
+            second.getPixels(pixels, 0, second.width, 0, 0, second.width, second.height)
+            assertTrue("The poster background must cover the entire bitmap",
+                pixels.all { Color.alpha(it) == 255 })
+        } finally {
+            first.recycle()
+            second.recycle()
+        }
     }
 
     @Test fun exportsExactSquareDimensions() {

@@ -74,6 +74,9 @@ internal class PosterRenderer(assets: AssetManager? = null) {
     private fun background(c: Canvas, t: Template) {
         val light = t.light
         val base = if (light) 0xfff9f5ed.toInt() else 0xff090b20.toInt()
+        // The previous frame may leave this shared paint in STROKE mode or with
+        // translucent alpha. Start every poster with a fully opaque fill.
+        fill(base)
         paint.shader = LinearGradient(0f, 0f, 1000f, 1000f, base,
             mix(base, t.left, if (light) .11f else .22f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, 1000f, 1000f, paint)
