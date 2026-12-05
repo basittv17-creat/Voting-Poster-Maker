@@ -1,5 +1,6 @@
 package com.awisogera.votingpostermaker
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -125,13 +126,15 @@ class PosterIntegrationTest {
         val activity = openEditor()
         try {
             eventually { toolbar(activity).getChildAt(2).isEnabled }
-            val panels = listOf(R.string.templates, R.string.background_remover, R.string.text)
+            val automation = instrumentation.uiAutomation
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            }
+            val panels = listOf(R.string.templates, R.string.background_remover, R.string.add_text)
             for ((offset, title) in panels.withIndex()) {
+                val label = activity.getString(title)
                 instrumentation.runOnMainSync { toolbar(activity).getChildAt(offset + 2).performClick() }
-                instrumentation.waitForIdleSync()
-                val nodes = instrumentation.uiAutomation.rootInActiveWindow
-                    ?.findAccessibilityNodeInfosByText(activity.getString(title)).orEmpty()
-                assertTrue("Expected panel title: ${activity.getString(title)}", nodes.isNotEmpty())
+                awaitDialogText(label)
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 instrumentation.waitForIdleSync()
             }
@@ -194,6 +197,20 @@ class PosterIntegrationTest {
         } finally {
             instrumentation.runOnMainSync { reopened.finish() }
         }
+    }
+
+    private fun awaitDialogText(label: String) {
+        val automation = instrumentation.uiAutomation
+        val deadline = SystemClock.uptimeMillis() + 8000L
+        while (SystemClock.uptimeMillis() < deadline) {
+            val roots = automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow)
+            if (roots.any { root ->
+                    root.packageName == context.packageName &&
+                        root.findAccessibilityNodeInfosByText(label).any { it.text?.toString() == label }
+                }) return
+            SystemClock.sleep(80)
+        }
+        throw AssertionError("Expected dialog text: $label")
     }
 
     private fun openEditor() = instrumentation.startActivitySync(
