@@ -23,6 +23,8 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
       - name: Lint, unit tests and unsigned release
         run: ./gradlew --no-daemon lintRelease testReleaseUnitTest assembleRelease bundleRelease
