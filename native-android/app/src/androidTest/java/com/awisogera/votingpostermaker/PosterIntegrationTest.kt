@@ -1,0 +1,203 @@
+package com.awisogera.votingpostermaker
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.os.Build
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.view.KeyEvent
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assume.assumeTrue
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+
+@RunWith(AndroidJUnit4::class)
+class PosterIntegrationTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val captions = Captions(listOf("Election Battle", "Vote for Change", "Royal Contest",
+        "The Vote", "Face Off", "Grand Final", "People Decide", "The Debate", "Vote Battle",
+        "Election Edition"), "امیدوار A", "उम्मीदवार B")
+
+    @Test fun rendersAllFiftyTemplatesDeterministically() {
+        val image = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image)
+        val renderer = PosterRenderer(context.assets)
+        val tested = mutableSetOf<String>()
+        for (template in Templates.all) {
+            val state = EditorState(template.id, a = Candidate(name = Lettering("محمّد علی")),
+                b = Candidate(name = Lettering("अंजली शर्मा", font = Font.SERIF)),
+                text = listOf(TextLayer(style = Lettering("Vote for a better future"))))
+            val a = template.slot(Side.A)
+            val b = template.slot(Side.B)
+            assertTrue(a.right < b.left && a.top >= 0 && b.right <= 1000f)
+            assertTrue(template.plate(Side.B).bottom <= 1000f)
+            renderer.draw(canvas, 256f, state, emptyMap(), captions, editor = false)
+            val first = checksum(image)
+            assertTrue("Duplicate: ${template.id}", tested.add(first))
+            renderer.draw(canvas, 256f, state, emptyMap(), captions, editor = false)
+            assertEquals(first, checksum(image))
+            renderer.draw(canvas, 256f, state, emptyMap(), captions, editor = true)
+            assertNotEquals(first, checksum(image))
+        }
+        image.recycle()
+        assertEquals(50, tested.size)
+    }
+
+    @Test fun exportsExactSquareDimensions() {
+        val output = PosterOutput(context, PosterFiles(context))
+        for (size in PosterOutput.RESOLUTIONS) {
+            if (size == 4096 && !output.supports(size)) continue
+            val file = output.render(EditorState(), size, captions, AtomicBoolean())
+            try {
+                val bounds = BitmapFactory.Options().also { it.inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.path, bounds)
+                assertEquals(size, bounds.outWidth)
+                assertEquals(size, bounds.outHeight)
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
+    @Test fun opensSquareEditorWithFivePrimaryTools() {
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            instrumentation.runOnMainSync {
+                val content = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
+                val editor = content.getChildAt(0) as LinearLayout
+                val toolbar = editor.getChildAt(editor.childCount - 1) as LinearLayout
+                assertEquals(5, toolbar.childCount)
+                val expected = listOf(R.string.a_photo, R.string.b_photo, R.string.templates,
+                    R.string.background_remover, R.string.text).map(activity::getString)
+                assertEquals(expected, (0 until toolbar.childCount).map { toolbar.getChildAt(it).contentDescription })
+                assertFalse(activity.isFinishing)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test fun opensEveryNonPhotoToolbarPanel() {
+        val activity = openEditor()
+        try {
+            eventually { toolbar(activity).getChildAt(2).isEnabled }
+            val panels = listOf(R.string.templates, R.string.background_remover, R.string.text)
+            for ((offset, title) in panels.withIndex()) {
+                instrumentation.runOnMainSync { toolbar(activity).getChildAt(offset + 2).performClick() }
+                instrumentation.waitForIdleSync()
+                val nodes = instrumentation.uiAutomation.rootInActiveWindow
+                    ?.findAccessibilityNodeInfosByText(activity.getString(title)).orEmpty()
+                assertTrue("Expected panel title: ${activity.getString(title)}", nodes.isNotEmpty())
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                instrumentation.waitForIdleSync()
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test fun importsBothIndependentCandidatesAndRestoresTheSession() {
+        assumeTrue(Build.VERSION.SDK_INT >= 33)
+        val first = openEditor()
+        var aOriginal: String? = null
+        var bOriginal: String? = null
+        val previous = PosterFiles(context).read()
+        try {
+            val editor = canvas(first)
+            eventually { toolbar(first).getChildAt(0).isEnabled && editor.state == previous }
+            fun pick(index: Int, color: Int, result: Int) {
+                val image = File(File(context.cacheDir, "exports").apply { mkdirs() }, "fixture-$index.png")
+                Bitmap.createBitmap(90, 144, Bitmap.Config.ARGB_8888).also { bitmap ->
+                    Canvas(bitmap).drawCircle(45f, 66f, 42f, Paint().apply { this.color = color })
+                    image.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    bitmap.recycle()
+                }
+                val uri = PosterOutput(context, PosterFiles(context)).shareUri(image)
+                val picker = IntentFilter(MediaStore.ACTION_PICK_IMAGES).apply { addDataType("image/*") }
+                val monitor = instrumentation.addMonitor(picker,
+                    Instrumentation.ActivityResult(result, Intent().setData(uri)), true)
+                try {
+                    instrumentation.runOnMainSync { toolbar(first).getChildAt(index).performClick() }
+                    eventually { monitor.hits > 0 }
+                } finally {
+                    instrumentation.removeMonitor(monitor)
+                }
+            }
+
+            pick(0, Color.RED, Activity.RESULT_OK)
+            eventually { editor.state.a.original != previous.a.original && editor.state.namePanel == Side.A }
+            aOriginal = editor.state.a.original
+            assertNotNull(aOriginal)
+            pick(1, Color.BLUE, Activity.RESULT_OK)
+            eventually { editor.state.b.original != previous.b.original && editor.state.namePanel == Side.B }
+            bOriginal = editor.state.b.original
+            assertNotNull(bOriginal)
+            assertNotEquals(aOriginal, bOriginal)
+            assertEquals(aOriginal, editor.state.a.original)
+            pick(0, Color.GREEN, Activity.RESULT_CANCELED)
+            assertEquals(aOriginal, editor.state.a.original)
+            assertEquals(bOriginal, editor.state.b.original)
+        } finally {
+            instrumentation.runOnMainSync { first.finish() }
+        }
+        val reopened = openEditor()
+        try {
+            val editor = canvas(reopened)
+            eventually { editor.state.a.original == aOriginal && editor.state.b.original == bOriginal }
+            assertEquals(Side.B, editor.state.activeSide)
+            assertEquals(Side.B, editor.state.namePanel)
+            assertEquals(aOriginal, PosterFiles(context).read().a.original)
+        } finally {
+            instrumentation.runOnMainSync { reopened.finish() }
+        }
+    }
+
+    private fun openEditor() = instrumentation.startActivitySync(
+        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    private fun toolbar(activity: Activity): LinearLayout {
+        val editor = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout
+        return editor.getChildAt(editor.childCount - 1) as LinearLayout
+    }
+
+    private fun canvas(activity: Activity): PosterCanvasView {
+        val editor = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout
+        return (editor.getChildAt(2) as ViewGroup).getChildAt(0) as PosterCanvasView
+    }
+
+    private fun eventually(condition: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + 10000L
+        var seen = false
+        while (!seen && SystemClock.uptimeMillis() < end) {
+            instrumentation.runOnMainSync { seen = condition() }
+            if (!seen) SystemClock.sleep(40)
+        }
+        assertTrue("Expected editor state did not arrive", seen)
+    }
+
+    private fun checksum(image: Bitmap): String {
+        val bytes = java.nio.ByteBuffer.allocate(image.byteCount)
+        image.copyPixelsToBuffer(bytes)
+        return MessageDigest.getInstance("SHA-256").digest(bytes.array()).joinToString("") { "%02x".format(it) }
+    }
+}

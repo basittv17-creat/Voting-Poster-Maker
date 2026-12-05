@@ -1,0 +1,82 @@
+<resources>
+    <string name="app_name">Voting Poster Maker</string>
+    <string name="save">Save</string>
+    <string name="more_options">More options</string>
+    <string name="poster_canvas">Square poster canvas</string>
+    <string name="square_format">1:1 square poster</string>
+    <string name="a_photo">A Photo</string>
+    <string name="b_photo">B Photo</string>
+    <string name="templates">Templates</string>
+    <string name="background_remover">Background Remover</string>
+    <string name="text">Text</string>
+    <string name="candidate_a">Candidate A</string>
+    <string name="candidate_b">Candidate B</string>
+    <string name="share_app">Share App</string>
+    <string name="language">Language</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="photo_unavailable">No photo picker is available.</string>
+    <string name="importing">Importing photo…</string>
+    <string name="photo_failed">Could not read this photo. Choose another image.</string>
+    <string name="save_failed">The editing session could not be saved.</string>
+    <string name="enter_name">Candidate %1$s name</string>
+    <string name="enter_name_simple">Edit candidate name</string>
+    <string name="style">Style</string>
+    <string name="reset_fit">Fit photo</string>
+    <string name="done">Done</string>
+    <string name="remove_prompt">Remove the background of this photo on your device?</string>
+    <string name="remove">Remove background</string>
+    <string name="skip">Skip</string>
+    <string name="auto_remove">Automatically remove after photo import</string>
+    <string name="restore_original">Restore original</string>
+    <string name="use_cutout">Use cutout</string>
+    <string name="retry">Retry</string>
+    <string name="removing">Removing background…</string>
+    <string name="model_downloading">The on-device model is downloading through Google Play services. Try again in a moment.</string>
+    <string name="no_subject">No subject could be detected in this photo.</string>
+    <string name="model_error">Background removal is unavailable. Check Google Play services and try again.</string>
+    <string name="add_text">Add text</string>
+    <string name="edit_text">Edit text</string>
+    <string name="text_limit">This poster already has 24 text layers.</string>
+    <string name="font">Font</string>
+    <string name="font_system">System</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_bold">Bold</string>
+    <string name="font_condensed">Condensed</string>
+    <string name="align">Alignment</string>
+    <string name="left">Left</string>
+    <string name="center">Center</string>
+    <string name="right">Right</string>
+    <string name="color">Color</string>
+    <string name="default_color">Template default</string>
+    <string name="white">White</string>
+    <string name="black">Black</string>
+    <string name="gold">Gold</string>
+    <string name="red">Red</string>
+    <string name="blue">Blue</string>
+    <string name="green">Green</string>
+    <string name="purple">Purple</string>
+    <string name="font_size">Font size</string>
+    <string name="outline">Outline</string>
+    <string name="shadow">Shadow</string>
+    <string name="delete">Delete</string>
+    <string name="memory_low">Free up device memory and try again.</string>
+    <string name="export_title">Export square poster</string>
+    <string name="save_gallery">Save poster</string>
+    <string name="share_poster">Share poster</string>
+    <string name="exporting">Rendering poster…</string>
+    <string name="saved">Poster saved.</string>
+    <string name="export_failed">Could not export the poster. Try a smaller size.</string>
+    <string-array name="template_titles">
+        <item>Election Battle</item>
+        <item>Vote for Change</item>
+        <item>Royal Contest</item>
+        <item>The Vote</item>
+        <item>Face Off</item>
+        <item>Grand Final</item>
+        <item>People Decide</item>
+        <item>The Debate</item>
+        <item>Vote Battle</item>
+        <item>Election Edition</item>
+    </string-array>
+</resources>

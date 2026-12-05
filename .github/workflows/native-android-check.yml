@@ -1,26 +1,16 @@
 name: Native Android check
+
 on:
   push:
     branches: [main]
-    paths:
-      - 'native-android/**'
-      - '.github/workflows/native-android-check.yml'
-  pull_request:
-    paths:
-      - 'native-android/**'
-      - 'www/index.html'
-      - '.github/workflows/native-android-check.yml'
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -33,81 +23,58 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
-      - run: ./gradlew --max-workers=2 :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
-      - name: Verify fixed Play release version
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+      - name: Lint, unit tests and unsigned release
+        run: ./gradlew --no-daemon lintRelease testReleaseUnitTest assembleRelease bundleRelease
+      - name: Measure unsigned artifacts
         run: |
-          badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk)"
-          grep -Fq "versionCode='13'" <<< "$badging"
-          grep -Fq "versionName='10.3'" <<< "$badging"
-      - name: Verify 16 KB alignment for packaged 64-bit native libraries
-        run: |
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 app/build/outputs/apk/debug/app-debug.apk
-          bash scripts/check-16kb-alignment.sh app/build/outputs/apk/debug/app-debug.apk
+          wc -c app/build/outputs/apk/release/*.apk app/build/outputs/bundle/release/*.aab
+          aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$aapt" dump badging app/build/outputs/apk/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
       - uses: actions/upload-artifact@v4
         with:
-          name: voting-poster-maker-native-debug
-          path: native-android/app/build/outputs/apk/debug/app-debug.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: voting-poster-maker-instrumentation-apk
-          path: native-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          name: unsigned-native-release-and-test-results
           if-no-files-found: error
+          path: |
+            native-android/app/build/outputs/apk/release/*.apk
+            native-android/app/build/outputs/bundle/release/*.aab
+            native-android/app/build/reports/lint-results-release.html
+            native-android/app/build/test-results/testReleaseUnitTest/*.xml
 
-  offline-device:
-    needs: verify
+  device-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-java@v4
         with:
-          name: voting-poster-maker-native-debug
-          path: native-android/test-apks
-      - uses: actions/download-artifact@v4
-        with:
-          name: voting-poster-maker-instrumentation-apk
-          path: native-android/test-apks
-      - name: Enable Android emulator access
-        run: sudo chmod a+rw /dev/kvm
-      - name: Run offline native smoke test
-        uses: reactivecircus/android-emulator-runner@v2
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot
           disable-animations: true
           working-directory: native-android
-          script: |
-            adb shell cmd connectivity airplane-mode enable
-            adb shell svc wifi disable
-            adb shell svc data disable
-            bash scripts/device-check.sh
-            adb exec-out run-as com.awisogera.votingpostermaker cat cache/urdu-export.png > urdu-export.png
-            test -s urdu-export.png
-            adb exec-out run-as com.awisogera.votingpostermaker cat cache/mask-refinement.png > mask-refinement.png
-            test -s mask-refinement.png
-            adb exec-out run-as com.awisogera.votingpostermaker cat cache/photo-dock.png > photo-dock.png
-            test -s photo-dock.png
-            adb shell am start -W -n com.awisogera.votingpostermaker/.MainActivity
-            adb shell uiautomator dump /sdcard/voting-poster-home.xml
-            adb shell cat /sdcard/voting-poster-home.xml | grep -F "Single Poster Design"
-            adb exec-out screencap -p > native-home.png
+          script: ./gradlew --no-daemon connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: voting-poster-maker-device-check
-          path: |
-            native-android/instrumentation-results.txt
-            native-android/native-home.png
-            native-android/urdu-export.png
-            native-android/mask-refinement.png
-            native-android/photo-dock.png
-            native-android/navigation-failure.png
-            native-android/failure-activities.txt
-            native-android/failure-logcat.txt
+          name: native-device-test-results
+          path: native-android/app/build/outputs/androidTest-results/connected/**/*.xml
 
+  signed:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    uses: ./.github/workflows/native-signed-candidate.yml
+    secrets:
+      STORE_FILE_BASE64: ${{ secrets.STORE_FILE_BASE64 }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}

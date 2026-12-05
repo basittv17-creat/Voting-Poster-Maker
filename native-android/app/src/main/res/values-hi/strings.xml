@@ -1,0 +1,82 @@
+<resources>
+    <string name="app_name">वोटिंग पोस्टर मेकर</string>
+    <string name="save">सेव करें</string>
+    <string name="more_options">और विकल्प</string>
+    <string name="poster_canvas">वर्गाकार पोस्टर कैनवास</string>
+    <string name="square_format">1:1 वर्गाकार पोस्टर</string>
+    <string name="a_photo">A की फ़ोटो</string>
+    <string name="b_photo">B की फ़ोटो</string>
+    <string name="templates">टेम्पलेट</string>
+    <string name="background_remover">बैकग्राउंड हटाएँ</string>
+    <string name="text">टेक्स्ट</string>
+    <string name="candidate_a">उम्मीदवार A</string>
+    <string name="candidate_b">उम्मीदवार B</string>
+    <string name="share_app">ऐप शेयर करें</string>
+    <string name="language">भाषा</string>
+    <string name="cancel">रद्द करें</string>
+    <string name="close">बंद करें</string>
+    <string name="photo_unavailable">फ़ोटो चुनने की सुविधा उपलब्ध नहीं है।</string>
+    <string name="importing">फ़ोटो जोड़ी जा रही है…</string>
+    <string name="photo_failed">यह फ़ोटो नहीं खुली। कोई दूसरी तस्वीर चुनें।</string>
+    <string name="save_failed">एडिटिंग सत्र सेव नहीं हुआ।</string>
+    <string name="enter_name">उम्मीदवार %1$s का नाम</string>
+    <string name="enter_name_simple">उम्मीदवार का नाम बदलें</string>
+    <string name="style">स्टाइल</string>
+    <string name="reset_fit">पूरी फ़ोटो</string>
+    <string name="done">हो गया</string>
+    <string name="remove_prompt">इस फ़ोटो का बैकग्राउंड अपने फ़ोन पर हटाएँ?</string>
+    <string name="remove">बैकग्राउंड हटाएँ</string>
+    <string name="skip">छोड़ें</string>
+    <string name="auto_remove">फ़ोटो जोड़ने पर बैकग्राउंड अपने आप हटाएँ</string>
+    <string name="restore_original">मूल फ़ोटो लौटाएँ</string>
+    <string name="use_cutout">कटआउट लगाएँ</string>
+    <string name="retry">फिर कोशिश करें</string>
+    <string name="removing">बैकग्राउंड हटाया जा रहा है…</string>
+    <string name="model_downloading">मॉडल Google Play सेवाओं से डाउनलोड हो रहा है। थोड़ी देर बाद फिर कोशिश करें।</string>
+    <string name="no_subject">इस फ़ोटो में कोई मुख्य विषय नहीं मिला।</string>
+    <string name="model_error">बैकग्राउंड हटाने की सुविधा उपलब्ध नहीं है। Google Play सेवाएँ जाँचकर फिर कोशिश करें।</string>
+    <string name="add_text">टेक्स्ट जोड़ें</string>
+    <string name="edit_text">टेक्स्ट बदलें</string>
+    <string name="text_limit">इस पोस्टर में पहले से 24 टेक्स्ट लेयर हैं।</string>
+    <string name="font">फ़ॉन्ट</string>
+    <string name="font_system">सिस्टम</string>
+    <string name="font_serif">सेरिफ़</string>
+    <string name="font_bold">बोल्ड</string>
+    <string name="font_condensed">संकरी लिखावट</string>
+    <string name="align">अलाइनमेंट</string>
+    <string name="left">बाएँ</string>
+    <string name="center">बीच में</string>
+    <string name="right">दाएँ</string>
+    <string name="color">रंग</string>
+    <string name="default_color">टेम्पलेट का रंग</string>
+    <string name="white">सफ़ेद</string>
+    <string name="black">काला</string>
+    <string name="gold">सुनहरा</string>
+    <string name="red">लाल</string>
+    <string name="blue">नीला</string>
+    <string name="green">हरा</string>
+    <string name="purple">बैंगनी</string>
+    <string name="font_size">फ़ॉन्ट का आकार</string>
+    <string name="outline">आउटलाइन</string>
+    <string name="shadow">छाया</string>
+    <string name="delete">हटाएँ</string>
+    <string name="memory_low">फ़ोन की मेमोरी खाली करके फिर कोशिश करें।</string>
+    <string name="export_title">वर्गाकार पोस्टर एक्सपोर्ट करें</string>
+    <string name="save_gallery">पोस्टर सेव करें</string>
+    <string name="share_poster">पोस्टर शेयर करें</string>
+    <string name="exporting">पोस्टर तैयार हो रहा है…</string>
+    <string name="saved">पोस्टर सेव हो गया।</string>
+    <string name="export_failed">पोस्टर एक्सपोर्ट नहीं हुआ। छोटा आकार चुनें।</string>
+    <string-array name="template_titles">
+        <item>चुनावी मुकाबला</item>
+        <item>बदलाव के लिए वोट</item>
+        <item>शाही मुकाबला</item>
+        <item>निर्णायक वोट</item>
+        <item>आमने सामने</item>
+        <item>ग्रैंड फ़ाइनल</item>
+        <item>जनता का फ़ैसला</item>
+        <item>चुनावी बहस</item>
+        <item>वोट का मुकाबला</item>
+        <item>चुनावी विशेषांक</item>
+    </string-array>
+</resources>

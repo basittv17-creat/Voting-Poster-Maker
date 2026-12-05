@@ -151,6 +151,7 @@ jobs:
           echo "Least-privilege manifest verified: no network, broad media/storage, camera, microphone or location permission."
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$new_apk"
           bash scripts/check-16kb-alignment.sh "$new_apk"
+          wc -c "$new_apk" "$new_aab"
           echo "Release APK passed 16 KB ZIP and 64-bit ELF alignment checks."
           # This is upload-key compatibility, NOT Play App Signing, live Play policy approval
           # or evidence of an in-place update of the Play-distributed installation.

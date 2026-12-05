@@ -1,0 +1,82 @@
+<resources>
+    <string name="app_name">ووٹنگ پوسٹر میکر</string>
+    <string name="save">محفوظ کریں</string>
+    <string name="more_options">مزید اختیارات</string>
+    <string name="poster_canvas">مربع پوسٹر کینوس</string>
+    <string name="square_format">1:1 مربع پوسٹر</string>
+    <string name="a_photo">A کی تصویر</string>
+    <string name="b_photo">B کی تصویر</string>
+    <string name="templates">ٹیمپلیٹس</string>
+    <string name="background_remover">پس منظر ہٹائیں</string>
+    <string name="text">متن</string>
+    <string name="candidate_a">امیدوار A</string>
+    <string name="candidate_b">امیدوار B</string>
+    <string name="share_app">ایپ شیئر کریں</string>
+    <string name="language">زبان</string>
+    <string name="cancel">منسوخ کریں</string>
+    <string name="close">بند کریں</string>
+    <string name="photo_unavailable">تصویر منتخب کرنے کی سہولت دستیاب نہیں۔</string>
+    <string name="importing">تصویر شامل ہو رہی ہے…</string>
+    <string name="photo_failed">یہ تصویر نہیں کھل سکی۔ کوئی اور تصویر چنیں۔</string>
+    <string name="save_failed">ایڈیٹنگ سیشن محفوظ نہیں ہو سکا۔</string>
+    <string name="enter_name">امیدوار %1$s کا نام</string>
+    <string name="enter_name_simple">امیدوار کا نام بدلیں</string>
+    <string name="style">انداز</string>
+    <string name="reset_fit">پوری تصویر</string>
+    <string name="done">مکمل</string>
+    <string name="remove_prompt">اس تصویر کا پس منظر اپنے فون پر ہٹائیں؟</string>
+    <string name="remove">پس منظر ہٹائیں</string>
+    <string name="skip">چھوڑ دیں</string>
+    <string name="auto_remove">تصویر شامل کرنے پر پس منظر خود ہٹائیں</string>
+    <string name="restore_original">اصل تصویر بحال کریں</string>
+    <string name="use_cutout">بغیر پس منظر والی تصویر</string>
+    <string name="retry">دوبارہ کوشش</string>
+    <string name="removing">پس منظر ہٹایا جا رہا ہے…</string>
+    <string name="model_downloading">ماڈل Google Play سروسز سے ڈاؤن لوڈ ہو رہا ہے۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔</string>
+    <string name="no_subject">اس تصویر میں مرکزی موضوع شناخت نہیں ہو سکا۔</string>
+    <string name="model_error">پس منظر ہٹانے کی سہولت دستیاب نہیں۔ Google Play سروسز چیک کر کے دوبارہ کوشش کریں۔</string>
+    <string name="add_text">متن شامل کریں</string>
+    <string name="edit_text">متن بدلیں</string>
+    <string name="text_limit">اس پوسٹر میں پہلے سے متن کی 24 پرتیں ہیں۔</string>
+    <string name="font">فونٹ</string>
+    <string name="font_system">سسٹم</string>
+    <string name="font_serif">سیرف</string>
+    <string name="font_bold">جلی</string>
+    <string name="font_condensed">مختصر چوڑائی</string>
+    <string name="align">متن کی سیدھ</string>
+    <string name="left">بائیں</string>
+    <string name="center">درمیان</string>
+    <string name="right">دائیں</string>
+    <string name="color">رنگ</string>
+    <string name="default_color">ٹیمپلیٹ کا رنگ</string>
+    <string name="white">سفید</string>
+    <string name="black">سیاہ</string>
+    <string name="gold">سنہری</string>
+    <string name="red">سرخ</string>
+    <string name="blue">نیلا</string>
+    <string name="green">سبز</string>
+    <string name="purple">جامنی</string>
+    <string name="font_size">فونٹ کا سائز</string>
+    <string name="outline">حروف کا حاشیہ</string>
+    <string name="shadow">سایہ</string>
+    <string name="delete">حذف کریں</string>
+    <string name="memory_low">فون کی میموری خالی کر کے دوبارہ کوشش کریں۔</string>
+    <string name="export_title">مربع پوسٹر ایکسپورٹ کریں</string>
+    <string name="save_gallery">پوسٹر محفوظ کریں</string>
+    <string name="share_poster">پوسٹر شیئر کریں</string>
+    <string name="exporting">پوسٹر تیار ہو رہا ہے…</string>
+    <string name="saved">پوسٹر محفوظ ہو گیا۔</string>
+    <string name="export_failed">پوسٹر ایکسپورٹ نہیں ہو سکا۔ چھوٹا سائز آزمائیں۔</string>
+    <string-array name="template_titles">
+        <item>انتخابی مقابلہ</item>
+        <item>تبدیلی کے لیے ووٹ</item>
+        <item>شاہی مقابلہ</item>
+        <item>فیصلے کا ووٹ</item>
+        <item>آمنے سامنے</item>
+        <item>فائنل مقابلہ</item>
+        <item>فیصلہ عوام کا</item>
+        <item>انتخابی مباحثہ</item>
+        <item>ووٹ کا مقابلہ</item>
+        <item>انتخابی خصوصی شمارہ</item>
+    </string-array>
+</resources>

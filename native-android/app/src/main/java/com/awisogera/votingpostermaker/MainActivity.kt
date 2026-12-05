@@ -1,750 +1,871 @@
 package com.awisogera.votingpostermaker
 
+import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
-import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import android.os.Handler
+import android.os.Looper
+import android.os.ext.SdkExtensions
+import android.provider.MediaStore
+import android.text.Editable
+import android.text.InputFilter
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.BaseAdapter
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.GridView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
 import java.io.File
+import java.util.Locale
+import java.util.concurrent.CancellationException
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
-private val night = Color(0xff080d1b)
-private val panelColor = Color(0xff151f38)
+class MainActivity : Activity() {
+    private lateinit var files: PosterFiles
+    private lateinit var output: PosterOutput
+    private lateinit var canvas: PosterCanvasView
+    private lateinit var root: LinearLayout
+    private lateinit var captions: Captions
+    private lateinit var namePanel: FrameLayout
+    private lateinit var toolbar: LinearLayout
+    private lateinit var state: EditorState
+    private val main = Handler(Looper.getMainLooper())
+    private val previewPhotos = mutableMapOf<String, Bitmap>()
+    private val previews = android.util.LruCache<String, Bitmap>(28)
+    private val thumbnailRenderer by lazy { PosterRenderer(assets) }
+    private val queuedPreviews = mutableSetOf<String>()
+    private val removing = mutableSetOf<Side>()
+    private var documentSave: File? = null
+    private var saveFailed = false
+    private var ready = false
+    private var exportActive = false
+    private var exportStop: AtomicBoolean? = null
+    private var pendingNameSide: Side? = null
+    private val saveLater = Runnable { flush() }
+    private val purple = 0xff651abb.toInt()
+    private val ink = 0xff1c1529.toInt()
+    private val lavender = 0xfff5edfd.toInt()
 
-class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        val language = newBase.getSharedPreferences("editor-language", MODE_PRIVATE).getString("tag", null)
+        val system = newBase.resources.configuration.locales[0].language
+        val tag = language ?: system.takeIf { it in setOf("en", "ur", "hi") } ?: "en"
+        val locale = Locale.forLanguageTag(tag)
+        val config = Configuration(newBase.resources.configuration).apply {
+            setLocale(locale)
+            setLayoutDirection(locale)
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-        setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = Color(0xff64e5fb), secondary = Color(0xffc8afff),
-                tertiary = Color(0xffffd98a), background = night, surface = panelColor,
-            )) { PosterApp(viewModel()) }
+        files = PosterFiles(applicationContext)
+        output = PosterOutput(applicationContext, files)
+        documentSave = savedInstanceState?.getString("document")?.let { name ->
+            File(File(cacheDir, "exports"), File(name).name).takeIf(File::isFile)
+        }
+        captions = Captions(resources.getStringArray(R.array.template_titles).toList(),
+            getString(R.string.candidate_a), getString(R.string.candidate_b))
+        state = EditorState()
+        buildLayout()
+        disk.execute {
+            val loaded = files.read()
+            val photos = loadedPhotos(loaded)
+            main.post {
+                if (isDestroyed) return@post
+                previewPhotos.putAll(photos)
+                ready = true
+                for (index in 0 until toolbar.childCount) toolbar.getChildAt(index).isEnabled = true
+                update(loaded, persist = false)
+                loaded.namePanel?.let { showName(it, restore = true) }
+            }
         }
     }
-}
 
-@Composable
-private fun PosterApp(vm: EditorViewModel) {
-    val document by vm.document.collectAsStateWithLifecycle()
-    val savedProjects by vm.projects.collectAsStateWithLifecycle(initialValue = null)
-    val projects = savedProjects.orEmpty()
-    val notice by vm.notice.collectAsStateWithLifecycle()
-    var screen by rememberSaveable { mutableStateOf("home") }
-    var mode by rememberSaveable { mutableStateOf(PosterMode.VOTING) }
-    val messages = remember { SnackbarHostState() }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val preferences = remember(context.applicationContext) { EditorPreferences(context.applicationContext) }
-    val resume by preferences.resumeDesign.collectAsStateWithLifecycle(initialValue = null)
-    val hasLaunched by preferences.hasLaunched.collectAsStateWithLifecycle(initialValue = null)
-    var startupHandled by rememberSaveable { mutableStateOf(false) }
-    var pendingDelete by remember { mutableStateOf<SavedPoster?>(null) }
-    var templateQuery by rememberSaveable { mutableStateOf("") }
-    var candidateCount by rememberSaveable { mutableIntStateOf(2) }
-    var projectQuery by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(resume, hasLaunched, savedProjects, screen) {
-        val savedProjectsSnapshot = savedProjects
-        if (!startupHandled && resume != null && hasLaunched != null && savedProjectsSnapshot != null) {
-            startupHandled = true
-            if (hasLaunched == false && savedProjectsSnapshot.isEmpty() && screen == "home") {
-                // First install: open the editable A/B vs VS starter layout immediately.
-                mode = PosterMode.VOTING
-                vm.open(templates(PosterMode.VOTING).first().create(PosterMode.VOTING))
-                screen = "editor"
-            } else if (resume == true && screen == "home") {
-                val latest = projects.firstOrNull()
-                if (latest != null && vm.open(latest)) {
-                    mode = vm.document.value?.mode ?: mode
-                    screen = "editor"
-                }
+    private fun buildLayout() {
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            layoutDirection = resources.configuration.layoutDirection
+        }
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            if (Build.VERSION.SDK_INT >= 35) {
+                val edges = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
             }
-            preferences.setHasLaunched(true)
+            insets
         }
-    }
-    LaunchedEffect(notice) {
-        notice?.let {
-            messages.showSnackbar(it)
-            if (vm.notice.value == it) vm.notice.value = null
+
+        val header = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), 0, dp(7), 0)
+            addView(label(getString(R.string.app_name), 17f, bold = true),
+                LinearLayout.LayoutParams(0, -1, 1f))
+            addView(action(getString(R.string.save), primary = true) { if (ready) showExport() },
+                LinearLayout.LayoutParams(-2, dp(48)))
+            addView(action("⋮") { anchor -> showMenu(anchor) }.apply {
+                contentDescription = getString(R.string.more_options)
+                textSize = 25f
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
-    }
-    // A process restart leaves drafts in My Designs.
-    val current = document
-    val page = if (screen == "editor" && current == null) "projects" else screen
-    BackHandler(page != "home") {
-        // Hardware Back first deselects the active layer. A second Back leaves the editor.
-        // Keep this parent-level fallback in sync with the editor's contextual Back handler.
-        if (page == "editor" && vm.document.value?.selectedId != null) {
-            vm.select(null)
-        } else {
-            vm.cancelCutout()
-            screen = if (page == "editor") "gallery" else "home"
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(58)))
+        root.addView(divider())
+
+        canvas = PosterCanvasView(this, captions, { if (ready) update(it) },
+            { if (ready) showName(it) }, { if (ready) showTextEditor(it) }, { if (ready) pick(it) }).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            contentDescription = getString(R.string.poster_canvas)
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
-    }
-    Scaffold(containerColor = night, snackbarHost = { SnackbarHost(messages) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-            if (page != "editor") {
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (page != "home") TextButton(onClick = { screen = "home" }) { Text("Back") }
-                    Text("Voting Poster Maker", style = MaterialTheme.typography.titleLarge)
-                }
-            }
-            when (page) {
-                "home" -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Create a poster", style = MaterialTheme.typography.headlineLarge)
-                    OutlinedButton(onClick = { screen = "projects" }, modifier = Modifier.fillMaxWidth()) { Text("My Designs") }
-                    ModeCard(PosterMode.VOTING, "Design a side-by-side poster with two photos.", Color(0xff183876)) {
-                        mode = PosterMode.VOTING; candidateCount = 2; templateQuery = ""; screen = "gallery"
-                    }
-                    ModeCard(PosterMode.SINGLE, "Design a campaign, event or announcement around one photo.", Color(0xff48247a)) {
-                        mode = PosterMode.SINGLE; templateQuery = ""; screen = "gallery"
-                    }
-                    Row {
-                        TextButton(onClick = { screen = "settings" }) { Text("Settings") }
-                        TextButton(onClick = { screen = "help" }) { Text("Help") }
-                        TextButton(onClick = { screen = "privacy" }) { Text("Privacy policy") }
-                    }
-                }
-                "gallery" -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(mode.title, style = MaterialTheme.typography.headlineMedium)
-                    OutlinedTextField(templateQuery, { templateQuery = it }, label = { Text("Search templates") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    if (mode == PosterMode.VOTING) {
-                        Text("Choose number of people (2 by default)")
-                        ToolRow {
-                            listOf(2, 3, 4).forEach { count ->
-                                FilterChip(candidateCount == count, { candidateCount = count }, label = { Text("$count people") })
-                            }
-                        }
-                    }
-                    val matchingTemplates = templates(mode).filter {
-                        (mode != PosterMode.VOTING || it.photoCount(mode) == candidateCount) &&
-                            it.name.contains(templateQuery.trim(), ignoreCase = true)
-                    }
-                    if (matchingTemplates.isEmpty()) Text("No matching templates.")
-                    matchingTemplates.forEach { template ->
-                        val preview = remember(template, mode) { template.create(mode) }
-                        Card(onClick = { vm.open(template.create(mode)); screen = "editor" }) {
-                            PosterCanvas(preview, vm.renderer, Modifier.fillMaxWidth().height(150.dp))
-                            Text(template.name, Modifier.padding(14.dp), style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                }
-                "projects" -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("My Designs", style = MaterialTheme.typography.headlineMedium)
-                    if (projects.isEmpty()) Text("Your editable designs will appear here.")
-                    OutlinedTextField(projectQuery, { projectQuery = it }, label = { Text("Search designs") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    projects.filter { it.title.contains(projectQuery.trim(), ignoreCase = true) }.forEach { item ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(modifier = Modifier.weight(1f), onClick = {
-                                if (vm.open(item)) {
-                                    mode = vm.document.value?.mode ?: mode
-                                    screen = "editor"
-                                }
-                            }) { Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            TextButton(onClick = { vm.duplicateSaved(item) }) { Text("Copy") }
-                            TextButton(onClick = { pendingDelete = item }) { Text("Delete") }
-                        }
-                    }
-                }
-                "settings" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Resume latest design on launch", Modifier.weight(1f))
-                    Switch(checked = resume == true, onCheckedChange = { enabled ->
-                        scope.launch {
-                            try { preferences.setResumeDesign(enabled) }
-                            catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { vm.notice.value = "Could not save settings." }
-                        }
-                    })
-                }
-                "help" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Editing a poster", style = MaterialTheme.typography.headlineMedium)
-                    Text("Choose a template. Tap a photo slot to import a picture. Tap any visible unlocked object to edit it. Drag to move it, and use two fingers to resize or rotate it.")
-                    Text("Changes are saved automatically in My Designs. Use Export to save or share an image.")
-                }
-                "privacy" -> Column(
-                    Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text("Privacy Policy", style = MaterialTheme.typography.headlineMedium)
-                    Text("Last updated: December 3, 2026")
-                    Text("Offline operation", style = MaterialTheme.typography.titleMedium)
-                    Text("Voting Poster Maker is designed to work offline. The native app does not request the Android INTERNET permission and does not send personal information to the developer.")
-                    Text("Photos and saved designs", style = MaterialTheme.typography.titleMedium)
-                    Text("Photos are selected through Android's system Photo Picker or document picker. Selected files are copied into app-private storage, and editable designs are saved in a local database. These files stay on this device until app data is cleared or the app is uninstalled.")
-                    Text("On-device image processing", style = MaterialTheme.typography.titleMedium)
-                    Text("Background removal uses on-device image processing. Your selected photo is processed locally and is not uploaded by this app.")
-                    Text("Export and sharing", style = MaterialTheme.typography.titleMedium)
-                    Text("Posters are saved to your gallery only when you choose Save. If you choose Share, Android sends the selected poster to the app or recipient you choose. The recipient's privacy practices then apply.")
-                    Text("Data collection and advertising", style = MaterialTheme.typography.titleMedium)
-                    Text("This version has no account sign-in, advertising, analytics, or in-app purchases. The app does not collect or send personal or sensitive user data to the developer or any app server. A poster is shared with another app only when you explicitly choose Share.")
-                    Text("Permissions", style = MaterialTheme.typography.titleMedium)
-                    Text("The app uses Android's Photo Picker, document picker, and MediaStore instead of broad photo, video, or storage permissions. It does not request camera, microphone, contacts, or location access.")
-                    Text("Children's privacy", style = MaterialTheme.typography.titleMedium)
-                    Text("The app does not knowingly collect personal information from children.")
-                    Text("Contact", style = MaterialTheme.typography.titleMedium)
-                    Text("For privacy questions, use the developer contact information shown on the Google Play listing.")
-                }
-                "editor" -> if (current != null) EditorScreen(current, vm) {
-                    vm.cancelCutout()
-                    screen = "home"
-                }
-            }
+        val canvasContainer = FrameLayout(this).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackgroundColor(0xfffbf8ff.toInt())
+            addView(canvas, FrameLayout.LayoutParams(-1, -1))
         }
-    }
-    pendingDelete?.let { item ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete saved design?") },
-            text = { Text(item.title + " and files used only by this design will be deleted from this device.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingDelete = null
-                    vm.deleteSaved(item)
-                }) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
-            },
+        root.addView(canvasContainer, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(label(getString(R.string.square_format), 12f).apply {
+            gravity = Gravity.CENTER
+            setTextColor(0xff63587a.toInt())
+        }, LinearLayout.LayoutParams(-1, dp(27)))
+
+        namePanel = FrameLayout(this)
+        root.addView(namePanel, LinearLayout.LayoutParams(-1, -2))
+        root.addView(divider())
+
+        toolbar = row().apply {
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        val titles = listOf(R.string.a_photo, R.string.b_photo, R.string.templates, R.string.background_remover, R.string.text)
+        val actions: List<() -> Unit> = listOf(
+            { pick(Side.A) }, { pick(Side.B) }, ::showTemplates, ::showRemover, ::showTextTools,
         )
+        for ((index, title) in titles.withIndex()) {
+            val caption = getString(title)
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                setPadding(dp(1), dp(6), dp(1), dp(3))
+                isFocusable = true
+                isClickable = true
+                isEnabled = ready
+                contentDescription = caption
+                background = ripple()
+                setOnClickListener { if (ready) actions[index]() }
+                addView(ToolIcon(this@MainActivity, index).apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(dp(24), dp(24)))
+                addView(label(caption, 10f).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(-1, 0, 1f))
+            }
+            toolbar.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        root.addView(toolbar, LinearLayout.LayoutParams(-1, dp(70)))
+        setContentView(root)
+        root.requestApplyInsets()
     }
-}
 
-@Composable
-private fun ModeCard(mode: PosterMode, subtitle: String, color: Color, open: () -> Unit) {
-    Card(onClick = open, shape = RoundedCornerShape(26.dp)) {
-        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(color, panelColor))).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(mode.title, style = MaterialTheme.typography.headlineSmall)
-            Text(subtitle, color = Color(0xffdbe8ff))
-            Text("Choose template", color = MaterialTheme.colorScheme.primary)
+    private fun update(next: EditorState, persist: Boolean = true) {
+        state = next
+        val keep = Side.entries.mapNotNull { state[it].visible }.toSet() +
+            Side.entries.mapNotNull { state[it].original }
+        previewPhotos.keys.retainAll(keep)
+        canvas.state = next
+        canvas.photos = previewPhotos.toMap()
+        canvas.invalidate()
+        if (persist) {
+            main.removeCallbacks(saveLater)
+            main.postDelayed(saveLater, 240)
         }
     }
-}
 
-@Composable
-private fun ColumnScope.EditorScreen(document: PosterDocument, vm: EditorViewModel, close: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val clipboard by vm.clipboard.collectAsStateWithLifecycle()
-    val processing by vm.busy.collectAsStateWithLifecycle()
-    val preview by vm.cutout.collectAsStateWithLifecycle()
-    var panel by rememberSaveable(document.id) { mutableStateOf("") }
-    var pickTarget by rememberSaveable { mutableStateOf("") }
-    var pickDocument by rememberSaveable { mutableStateOf("") }
-    var pendingExport by rememberSaveable { mutableStateOf<String?>(null) }
-    var exporting by remember { mutableStateOf(false) }
-    var format by rememberSaveable { mutableStateOf(ExportFormat.PNG) }
-    var edge by rememberSaveable { mutableIntStateOf(1920) }
-    var quality by rememberSaveable { mutableIntStateOf(94) }
-    var customEdge by rememberSaveable { mutableStateOf("1920") }
-    var viewportZoom by rememberSaveable(document.id) { mutableFloatStateOf(1f) }
-    var viewportPan by remember(document.id) { mutableStateOf(Offset.Zero) }
-    var moveCanvas by rememberSaveable(document.id) { mutableStateOf(false) }
-    var showGrid by rememberSaveable(document.id) { mutableStateOf(false) }
-    val selected = document.selected
-    val photo = selected?.takeIf { it.kind == LayerKind.PHOTO && it.visible && !it.locked }
-    val toolStripScroll = rememberScrollState()
-    LaunchedEffect(selected?.id) { toolStripScroll.scrollTo(0) }
-    val activePreview = preview?.takeIf { it.documentId == document.id && it.layerId == photo?.id }
-    var refine by remember(document.id, photo?.id) { mutableStateOf(false) }
-    var showOriginal by remember(activePreview?.image) { mutableStateOf(false) }
-    var checkerboard by remember(activePreview?.image) { mutableStateOf(true) }
-    fun dismissPanel() {
-        if (panel == "Remove BG") vm.cancelCutout()
-        refine = false
-        panel = ""
-    }
-    fun editorBack() {
-        when {
-            refine -> refine = false
-            panel.isNotEmpty() -> dismissPanel()
-            selected != null -> vm.select(null)
-        }
-    }
-    BackHandler(panel.isNotEmpty() || selected != null, onBack = ::editorBack)
-    fun openPanel(name: String) {
-        if (panel == "Remove BG" && name != panel) vm.cancelCutout()
-        refine = false
-        panel = name
-    }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) {
-        if (it != null) vm.import(it, pickTarget, pickDocument)
-    }
-    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        if (it != null) vm.import(it, pickTarget, pickDocument)
-    }
-    val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val uri = result.data?.data.takeIf { result.resultCode == android.app.Activity.RESULT_OK }
-        val file = pendingExport?.let(::File)
-        pendingExport = null
-        if (uri != null && file != null) scope.launch {
+    private fun flush(discardAfterCommit: List<String?> = emptyList()) {
+        if (!ready) return
+        main.removeCallbacks(saveLater)
+        val snapshot = state
+        val retained = Side.entries.flatMap { listOf(snapshot[it].original, snapshot[it].cutout) }.toSet()
+        disk.execute {
             try {
-                vm.exporter.copyTo(file, uri)
-                vm.notice.value = "Poster saved."
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { vm.notice.value = "Could not save the poster." }
-            finally { file.delete() }
-        } else file?.delete()
-    }
-    fun pick(target: String) {
-        pickTarget = target
-        pickDocument = document.id
-        if (target.startsWith("font:")) fontPicker.launch(arrayOf("*/*"))
-        else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                files.save(snapshot)
+                discardAfterCommit.filterNot { it in retained }.forEach(files::discard)
+                main.post { saveFailed = false }
+            } catch (_: Exception) {
+                main.post {
+                    if (!saveFailed && !isDestroyed) notice(R.string.save_failed)
+                    saveFailed = true
+                }
+            }
+        }
     }
 
-    fun export(share: Boolean, preferredPackage: String? = null) {
-        if (exporting) return
-        exporting = true
-        val exportFormat = format
-        val exportEdge = edge
-        val exportQuality = quality
-        scope.launch {
-            var output: File? = null
-            var keepForShare = false
-            var keepForPicker = false
+    private fun loadedPhotos(snapshot: EditorState): Map<String, Bitmap> =
+        Side.entries.mapNotNull { snapshot[it].visible }.distinct().mapNotNull { key ->
+            runCatching { files.load(key, 900) }.getOrNull()?.let { key to it }
+        }.toMap()
+
+    private fun showMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add(0, 1, 0, R.string.share_app)
+            menu.add(0, 2, 1, R.string.language)
+            setOnMenuItemClickListener {
+                when (it.itemId) {
+                    1 -> shareApp()
+                    2 -> chooseLanguage()
+                }
+                true
+            }
+        }.show()
+    }
+
+    private fun chooseLanguage() {
+        val locales = listOf("en", "ur", "hi")
+        val selected = locales.indexOf(resources.configuration.locales[0].language)
+        AlertDialog.Builder(this).setTitle(R.string.language)
+            .setSingleChoiceItems(arrayOf("English", "اردو", "हिन्दी"), selected) { dialog, index ->
+                dialog.dismiss()
+                if (index != selected) {
+                    getSharedPreferences("editor-language", MODE_PRIVATE).edit().putString("tag", locales[index]).apply()
+                    flush()
+                    recreate()
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun shareApp() {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "https://play.google.com/store/apps/details?id=$packageName")
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.share_app)))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pick(side: Side) {
+        if (exportActive || pendingNameSide != null) return
+        val fallback = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        val backported = Intent("com.google.android.gms.provider.action.PICK_IMAGES").apply { type = "image/*" }
+        val request = if (side == Side.A) PICK_A else PICK_B
+        val candidates = buildList {
+            if (Build.VERSION.SDK_INT >= 33 ||
+                (Build.VERSION.SDK_INT >= 30 && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2)) {
+                add(Intent(MediaStore.ACTION_PICK_IMAGES).apply { type = "image/*" })
+            }
+            add(backported)
+            add(fallback)
+        }
+        for (intent in candidates) {
             try {
-                val file = vm.exporter.render(
-                    document,
-                    if (exportEdge == 0) maxOf(document.width, document.height) else exportEdge,
-                    exportFormat,
-                    exportQuality,
-                )
-                output = file
-                when {
-                    share -> {
-                        val uri = vm.exporter.shareUri(file)
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = exportFormat.mime
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            clipData = ClipData.newUri(context.contentResolver, file.name, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        if (preferredPackage == null) {
-                            context.startActivity(Intent.createChooser(intent, "Share poster"))
-                        } else {
-                            // Match the legacy WhatsApp/Facebook actions, attaching the real PNG/JPEG.
-                            // Not every phone has those apps; let the user choose another recipient.
-                            try {
-                                context.startActivity(Intent(intent).setPackage(preferredPackage))
-                            } catch (_: ActivityNotFoundException) {
-                                try {
-                                    if (preferredPackage == "com.whatsapp") {
-                                        context.startActivity(Intent(intent).setPackage("com.whatsapp.w4b"))
-                                    } else {
-                                        context.startActivity(Intent.createChooser(intent, "Share poster"))
-                                    }
-                                } catch (_: ActivityNotFoundException) {
-                                    context.startActivity(Intent.createChooser(intent, "Share poster"))
-                                }
-                            }
-                        }
-                        keepForShare = true
-                    }
-                    Build.VERSION.SDK_INT >= 29 && exportFormat != ExportFormat.PDF -> {
-                        vm.exporter.saveToGallery(file, exportFormat)
-                        vm.notice.value = "Poster saved to gallery."
-                        file.delete()
-                        output = null
-                    }
-                    else -> {
-                        pendingExport = file.path
-                        savePicker.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = exportFormat.mime
-                            putExtra(Intent.EXTRA_TITLE, file.name)
-                        })
-                        keepForPicker = true
-                    }
+                startActivityForResult(intent, request)
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+                continue
+            }
+        }
+        notice(R.string.photo_unavailable)
+    }
+
+    @Deprecated("Activity result dispatch for platform picker and document intents")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode == SAVE_DOCUMENT) {
+            val source = documentSave.also { documentSave = null }
+            if (resultCode == RESULT_OK && uri != null && source != null) saveDocument(source, uri)
+            else source?.delete()
+            return
+        }
+        val side = when (requestCode) {
+            PICK_A -> Side.A
+            PICK_B -> Side.B
+            else -> return
+        }
+        if (resultCode == RESULT_OK && uri != null) importPhoto(side, uri)
+    }
+
+    private fun importPhoto(side: Side, uri: Uri) {
+        pendingNameSide = side
+        val progress = progress(R.string.importing)
+        disk.execute {
+            var key: String? = null
+            val result = runCatching {
+                val imported = files.import(uri).also { key = it }
+                imported to requireNotNull(files.load(imported, 900))
+            }
+            if (result.isFailure) files.discard(key)
+            main.post {
+                pendingNameSide = null
+                if (isDestroyed) {
+                    files.discard(key)
+                    return@post
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: OutOfMemoryError) {
-                vm.notice.value = "Try exporting at a smaller resolution."
-                pendingExport = null
-            } catch (e: Exception) {
-                vm.notice.value = e.message ?: "Could not export the poster."
-                pendingExport = null
-            } finally {
-                if (!keepForShare && !keepForPicker) output?.delete()
-                exporting = false
+                progress.dismiss()
+                result.onSuccess { (imported, bitmap) ->
+                    val previous = state[side]
+                    previewPhotos[imported] = bitmap
+                    update(state.update(side, Candidate(original = imported, name = previous.name)).copy(namePanel = side))
+                    flush(listOf(previous.original, previous.cutout))
+                    showName(side, afterImport = true)
+                }.onFailure { notice(R.string.photo_failed) }
             }
         }
     }
 
-    val displayed = if (activePreview?.temporary != true) document else document.updateLayer(activePreview.layerId) {
-        if (it.asset == activePreview.original) it.copy(cutout = if (showOriginal) null else activePreview.image) else it
-    }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = close) { Text("Home") }
-        Text(photo?.name ?: document.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        TextButton(onClick = { openPanel("Export") }) { Text("Export") }
-    }
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-        val panelHeight = if (panel == "Drawing") (maxHeight * .85f).coerceAtMost(540.dp) else (maxHeight * .55f).coerceAtMost(300.dp)
-        Column(Modifier.fillMaxSize()) {
-            PosterCanvas(displayed, vm.renderer, Modifier.weight(1f).fillMaxWidth(),
-                vm = vm, inputEnabled = panel != "Remove BG",
-                checkerboardLayer = activePreview?.takeIf { it.temporary && !showOriginal && checkerboard }?.layerId,
-                zoom = viewportZoom, pan = viewportPan, moveCanvas = moveCanvas, showGrid = showGrid,
-                onViewport = { zoom, pan -> viewportZoom = zoom; viewportPan = pan },
-            ) { layer, tapped ->
-                val contextualPhoto = layer?.kind == LayerKind.PHOTO
-                if (layer != null) {
-                    panel = if (contextualPhoto) "" else if (layer.kind == LayerKind.TEXT && !layer.locked) "Tool: Edit Text" else "Selection"
-                    if (tapped && contextualPhoto && layer.asset == null) pick(layer.id)
-                } else if (tapped) panel = ""
+    private fun showName(side: Side, afterImport: Boolean = false, restore: Boolean = false) {
+        val current = state[side].name
+        if (!restore) update(state.copy(activeSide = side, namePanel = side))
+        val input = edit(current.text, 120, 1)
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
+                val candidate = state[side]
+                update(state.update(side, candidate.copy(name = candidate.name.copy(text = s.toString()))))
             }
-            if (panel.isNotEmpty()) key(panel, selected?.id, refine) {
-                Surface(color = panelColor, shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.fillMaxWidth().heightIn(max = panelHeight)
-                        .semantics { contentDescription = "Editor panel" }.verticalScroll(rememberScrollState()).padding(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (panel == "Selection") selected?.name ?: "Selection" else panel.removePrefix("Tool: "), Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleMedium)
-                            TextButton(onClick = ::dismissPanel) { Text("Close") }
-                        }
-                        when (panel) {
-                            "Remove BG" -> if (photo != null) {
-                                when {
-                                    processing -> {
-                                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                                        Text("Removing background on this device…")
-                                        Tool("Cancel", ::dismissPanel)
-                                    }
-                                    refine && activePreview != null -> MaskRefinementPanel(activePreview, vm) { refine = false }
-                                    activePreview != null && activePreview.temporary -> {
-                                        Text("Preview background removal")
-                                        ToolRow {
-                                            Tool("Apply") { vm.applyCutout(); panel = "" }
-                                            Tool("Cancel", ::dismissPanel)
-                                            Tool("Refine edges") { refine = true }
-                                        }
-                                        ToolRow {
-                                        Tool(if (showOriginal) "Show cutout" else "Show original") { showOriginal = !showOriginal }
-                                        if (!showOriginal) Tool(if (checkerboard) "On poster" else "Checkerboard") { checkerboard = !checkerboard }
-                                    }
-                                    }
-                                    else -> {
-                                        ToolRow {
-                                            Tool("Auto remove") { vm.segment(photo) }
-                                            Tool("Refine edges") { vm.startManualMask(photo); refine = true }
-                                        }
-                                        if (photo.cutout != null) Tool("Restore original") {
-                                            vm.layer(photo.id) { it.copy(cutout = null) }
-                                            dismissPanel()
-                                        }
-                                    }
-                                }
+            override fun afterTextChanged(s: Editable) = Unit
+        })
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(3), dp(13), dp(6))
+            val header = row()
+            header.addView(label(getString(R.string.enter_name, side.name), 15f, bold = true),
+                LinearLayout.LayoutParams(0, dp(37), 1f))
+            header.addView(action(getString(R.string.close)) { closeName() })
+            addView(header)
+            addView(input, LinearLayout.LayoutParams(-1, dp(49)))
+            val actions = row().apply {
+                gravity = Gravity.END
+                addView(action(getString(R.string.style)) {
+                    showLettering(R.string.enter_name_simple, state[side].name.copy(text = input.text.toString()),
+                        120, 1) { style ->
+                        update(state.update(side, state[side].copy(name = style)))
+                        showName(side, afterImport, restore = true)
+                    }
+                })
+                if (state[side].original != null) addView(action(getString(R.string.reset_fit)) {
+                    update(state.update(side, state[side].copy(x = 0f, y = 0f, zoom = 1f)))
+                })
+                addView(action(getString(R.string.done), primary = true) {
+                    val next = state[side].copy(name = state[side].name.copy(text = input.text.toString()))
+                    update(state.update(side, next))
+                    closeName()
+                    if (afterImport && state.autoRemove) remove(side)
+                    else if (afterImport) AlertDialog.Builder(this@MainActivity).setTitle(R.string.background_remover)
+                        .setMessage(R.string.remove_prompt).setPositiveButton(R.string.remove) { _, _ -> remove(side) }
+                        .setNegativeButton(R.string.skip, null).show()
+                })
+            }
+            addView(actions)
+        }
+        namePanel.removeAllViews()
+        namePanel.addView(panel)
+    }
+
+    private fun closeName() {
+        currentFocus?.let {
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                .hideSoftInputFromWindow(it.windowToken, 0)
+        }
+        namePanel.removeAllViews()
+        update(state.copy(namePanel = null))
+        flush()
+    }
+
+    private fun showTemplates() {
+        val gallery = GridView(this).apply {
+            numColumns = 2
+            verticalSpacing = dp(10)
+            horizontalSpacing = dp(10)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            clipToPadding = false
+            stretchMode = GridView.STRETCH_COLUMN_WIDTH
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        val adapter = object : BaseAdapter() {
+            override fun getCount() = Templates.all.size
+            override fun getItem(position: Int) = Templates.all[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val preview = (convertView as? ImageView) ?: ImageView(this@MainActivity).apply {
+                    val bar = resources.displayMetrics.widthPixels
+                    layoutParams = android.widget.AbsListView.LayoutParams(-1, (bar / 2 - dp(45)).coerceIn(dp(96), dp(225)))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    background = shape(lavender, 8)
+                }
+                val item = getItem(position)
+                preview.tag = item.id
+                preview.contentDescription = item.label
+                preview.setImageBitmap(previews.get(item.id))
+                if (previews.get(item.id) == null && queuedPreviews.add(item.id)) {
+                    thumbnails.execute {
+                        val image = runCatching {
+                            Bitmap.createBitmap(224, 224, Bitmap.Config.ARGB_8888).also {
+                                thumbnailRenderer.draw(Canvas(it), 224f, EditorState(template = item.id),
+                                    emptyMap(), captions, editor = true)
                             }
-                            "Crop" -> if (photo != null) CropTools(photo, vm)
-                            "Adjust" -> if (photo != null) PhotoAdjustments(photo, vm)
-                            "Selection" -> if (selected != null) LayerTools(selected, vm, ::pick) { panel = it }
-                            "Layers" -> LayersPanel(document, vm) { panel = "Selection" }
-                            "Background" -> {
-                                BackgroundTools { bg -> vm.edit { it.copy(background = bg) } }
-                                Tool("Import background") { pick("global") }
-                            }
-                            "Photo Background" -> {
-                                val photo = selected?.takeIf { it.kind == LayerKind.PHOTO && !it.locked }
-                                if (photo == null) {
-                                    Text("Select an unlocked photo to change its background.")
-                                } else {
-                                    BackgroundTools { bg -> vm.layer(photo.id) { it.copy(backdrop = bg) } }
-                                    Tool("Import background") { pick("background:${photo.id}") }
+                        }.getOrNull()
+                        main.post {
+                            queuedPreviews.remove(item.id)
+                            if (image != null && !isDestroyed) {
+                                previews.put(item.id, image)
+                                if (preview.tag == item.id) preview.setImageBitmap(image)
+                                else for (index in 0 until gallery.childCount) {
+                                    (gallery.getChildAt(index) as? ImageView)?.takeIf { it.tag == item.id }
+                                        ?.setImageBitmap(image)
                                 }
-                            }
-                            "Elements" -> ElementTools(vm)
-                            "Shapes", "Stickers", "Campaign Badges", "Emoji" -> ElementTools(vm, panel)
-                            "Drawing" -> DrawingStudio { layer -> vm.add(layer); panel = "Selection" }
-                            "Gradient Studio" -> GradientStudio(document.background) { bg -> vm.edit { it.copy(background = bg) } }
-                            "Photo Gradient" -> if (photo != null) GradientStudio(photo.backdrop) { bg -> vm.layer(photo.id) { it.copy(backdrop = bg) } }
-                            "3D Backgrounds" -> {
-                                val textLayer = selected?.takeIf { it.kind == LayerKind.TEXT && !it.locked }
-                                if (textLayer == null) {
-                                    Text("Select an unlocked text layer to apply one of the original 3D styles.")
-                                    Tool("Add text") {
-                                        vm.add(PosterLayer(kind = LayerKind.TEXT, name = "Text",
-                                            width = 820f, height = 230f, text = "Your headline", autoFitText = true))
-                                        panel = "Selection"
-                                    }
-                                } else {
-                                    ToolRow {
-                                        legacyTextPresets.forEach { preset ->
-                                            Tool(preset.title) {
-                                                vm.layer(textLayer.id, preset::applyTo)
-                                                panel = "Selection"
-                                            }
-                                        }
-                                    }
-                                    Text("Modern text styles")
-                                    ToolRow {
-                                        modernTextPresets.forEach { preset ->
-                                            Tool(preset.title) {
-                                                vm.layer(textLayer.id, preset::applyTo)
-                                                panel = "Selection"
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            "Frame" -> if (document.mode == PosterMode.VOTING) {
-                                Text("Apply an original voting frame without losing photos, text or stickers.")
-                                ToolRow {
-                                    Tool("No frame") { vm.edit { it.switchVotingFrame(null).removeDecorativeFrame() } }
-                                    Tool("Green & Gold") { vm.edit { it.switchVotingFrame("green_gold") } }
-                                    Tool("Tagda Muqabla #1") { vm.edit { it.switchVotingFrame("tagda_muqabla") } }
-                                }
-                                Text("Modern frames")
-                                ToolRow {
-                                    decorativeFramePresets.forEach { preset ->
-                                        Tool(preset.title) { vm.edit { it.applyDecorativeFrame(preset.style) } }
-                                    }
-                                }
-                            }
-                            "VS Styles" -> VsTools(document, vm)
-                            "Canvas" -> {
-                                ToolRow {
-                                    Tool(if (moveCanvas) "Edit layers" else "Pan / pinch canvas") { moveCanvas = !moveCanvas }
-                                    Tool("Zoom in") { viewportZoom = (viewportZoom + .25f).coerceAtMost(4f) }
-                                    Tool("Zoom out") {
-                                        viewportZoom = (viewportZoom - .25f).coerceAtLeast(1f)
-                                        if (viewportZoom == 1f) viewportPan = Offset.Zero
-                                    }
-                                    Tool("Reset view") { viewportZoom = 1f; viewportPan = Offset.Zero; moveCanvas = false }
-                                    Tool(if (showGrid) "Hide grid" else "Show grid") { showGrid = !showGrid }
-                                }
-                                CanvasTools(document, vm)
-                            }
-                            "Export" -> {
-                                ToolRow {
-                                    ExportFormat.entries.forEach { option -> FilterChip(format == option, { format = option }, { Text(option.name) }) }
-                                }
-                                ToolRow {
-                                    FilterChip(edge == 0, { edge = 0 }, { Text("Canvas size") })
-                                    listOf(1280, 1920, 3840).forEach { size ->
-                                        FilterChip(edge == size, { edge = size }, { Text("${size}px") })
-                                    }
-                                }
-                                ToolRow {
-                                    Button(onClick = { export(false) }, enabled = !exporting) { Text("Save") }
-                                    OutlinedButton(onClick = { export(true, "com.whatsapp") }, enabled = !exporting) { Text("WhatsApp") }
-                                    OutlinedButton(onClick = { export(true, "com.facebook.katana") }, enabled = !exporting) { Text("Facebook") }
-                                    OutlinedButton(onClick = { export(true) }, enabled = !exporting) { Text("Share others") }
-                                }
-                                OutlinedTextField(customEdge, { customEdge = it.filter(Char::isDigit).take(4) }, label = { Text("Custom long edge (px)") }, singleLine = true)
-                                val requestedEdge = customEdge.toIntOrNull()
-                                Button(onClick = { requestedEdge?.let { edge = it } }, enabled = requestedEdge != null && requestedEdge in 128..8192) { Text("Use custom size") }
-                                if (format == ExportFormat.JPEG || format == ExportFormat.WEBP) {
-                                    Text("Quality: $quality%")
-                                    Slider(value = quality.toFloat(), onValueChange = { quality = it.toInt() }, valueRange = 10f..100f)
-                                }
-                                if (exporting) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            }
-                            else -> if (selected != null && panel.startsWith("Tool: ")) {
-                                NamedLayerTool(panel.removePrefix("Tool: "), selected, vm, ::pick)
                             }
                         }
+                    }
+                }
+                return preview
+            }
+        }
+        gallery.adapter = adapter
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.templates).setView(gallery)
+            .setNegativeButton(R.string.cancel, null).create()
+        gallery.setOnItemClickListener { _, _, position, _ ->
+            update(state.copy(template = Templates.all[position].id))
+            flush()
+            dialog.dismiss()
+        }
+        dialog.show()
+        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * .78).toInt())
+    }
+
+    private fun showRemover() {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(17), dp(8), dp(17), dp(8))
+        }
+        val automatic = CheckBox(this).apply {
+            text = getString(R.string.auto_remove)
+            isChecked = state.autoRemove
+            setOnCheckedChangeListener { _, checked -> update(state.copy(autoRemove = checked)); flush() }
+        }
+        body.addView(automatic)
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.background_remover).setView(body)
+            .setNegativeButton(R.string.done, null).create()
+        for (side in Side.entries) {
+            val candidate = state[side]
+            body.addView(label(getString(if (side == Side.A) R.string.candidate_a else R.string.candidate_b), 16f, bold = true))
+            candidate.visible?.let(previewPhotos::get)?.let { photo ->
+                body.addView(ImageView(this).apply {
+                    setImageBitmap(photo)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    background = shape(lavender, 8)
+                }, LinearLayout.LayoutParams(-1, dp(80)))
+            }
+            body.addView(row().apply {
+                if (candidate.original == null) {
+                    addView(action(getString(if (side == Side.A) R.string.a_photo else R.string.b_photo)) {
+                        dialog.dismiss()
+                        pick(side)
+                    })
+                } else if (candidate.cutout == null) {
+                    addView(action(getString(R.string.remove), primary = true) { dialog.dismiss(); remove(side) })
+                } else {
+                    val actionTitle = if (candidate.useCutout) R.string.restore_original else R.string.use_cutout
+                    addView(action(getString(actionTitle)) {
+                        dialog.dismiss()
+                        swapCutout(side)
+                    })
+                    addView(action(getString(R.string.retry)) { dialog.dismiss(); remove(side) })
+                }
+            })
+        }
+        dialog.show()
+    }
+
+    private fun swapCutout(side: Side) {
+        val candidate = state[side]
+        val target = candidate.copy(useCutout = !candidate.useCutout)
+        val key = target.visible ?: return
+        if (key in previewPhotos) {
+            update(state.update(side, target))
+            flush()
+            return
+        }
+        disk.execute {
+            val bitmap = runCatching { files.load(key, 900) }.getOrNull()
+            main.post {
+                if (!isDestroyed && state[side].original == candidate.original && state[side].cutout == candidate.cutout) {
+                    if (bitmap == null) notice(R.string.photo_failed)
+                    else {
+                        previewPhotos[key] = bitmap
+                        update(state.update(side, state[side].copy(useCutout = target.useCutout)))
+                        flush()
                     }
                 }
             }
         }
     }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                .semantics { contentDescription = "Editor tools" },
-        ) {
-            if (photo != null) {
-                // Keep the contextual Back action fixed. The tool strip gets its own
-                // bounded scroll viewport so Back never disappears off-screen.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = ::editorBack,
-                    modifier = Modifier.width(48.dp).heightIn(min = 48.dp)
-                        .semantics { contentDescription = "Photo toolbar Back" },
-                    contentPadding = PaddingValues(horizontal = 2.dp),
-                ) { Text("Back", maxLines = 1) }
-                Text(
-                    photo.name,
-                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
-                        .semantics { contentDescription = photo.name },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-                IconButton(
-                    onClick = { dismissPanel(); vm.undo() },
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Photo toolbar Undo" },
-                ) { Text("↶", style = MaterialTheme.typography.titleLarge) }
-                IconButton(
-                    onClick = { dismissPanel(); vm.redo() },
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Photo toolbar Redo" },
-                ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
-                }
-                ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
-                        val photoAction = if (photo.asset == null) "Add" else "Replace"
-                        CompactTool(photoAction, "$photoAction photo") {
-                            dismissPanel()
-                            pick(photo.id)
-                        }
-                        if (photo.asset != null) CompactTool("Remove BG", "Remove BG") { openPanel("Remove BG") }
-                        CompactTool("Mask", "Photo Mask") { openPanel("Tool: Photo Mask") }
-                        CompactTool("Border", "Photo Border") { openPanel("Tool: Photo Border") }
-                        Tool("Zoom in") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom * 1.15f).coerceAtMost(4f)) } }
-                        Tool("Zoom out") { openPanel(""); vm.layer(photo.id) { it.copy(cropZoom = (it.cropZoom / 1.15f).coerceAtLeast(.2f)) } }
-                        Tool("Backgrounds") { openPanel("Photo Background") }
-                        Tool("Crop") { openPanel("Crop") }
-                        Tool("Rotate") { openPanel(""); vm.layer(photo.id) { it.copy(rotation = (it.rotation + 90f) % 360f) } }
-                        Tool("Flip H") { openPanel(""); vm.layer(photo.id) { it.copy(flipX = !it.flipX) } }
-                        Tool("Flip V") { openPanel(""); vm.layer(photo.id) { it.copy(flipY = !it.flipY) } }
-                        Tool("Reset photo") {
-                            openPanel("")
-                            vm.edit { it.resetPhotoToSlot(photo.id) }
-                        }
-                        Tool("Adjust") { openPanel("Adjust") }
-                        Tool("Photo Gradient") { openPanel("Photo Gradient") }
-                        (photoToolSections.drop(2) + commonToolSections).forEach { label -> Tool(label) { openPanel("Tool: $label") } }
-                        Tool("Import Photo Background") { pick("background:${photo.id}") }
-                        Tool("Vignette") { vm.layer(photo.id) { it.copy(vignette = !it.vignette) } }
-                        Tool("B&W") { vm.layer(photo.id) { it.copy(saturation = 0f) } }
-                        Tool("Reset Filters") { vm.layer(photo.id) { it.copy(saturation = 1f, contrast = 1f, warmth = 0f, brightness = 0f, vignette = false) } }
-                        if (photo.cutout != null) Tool("Restore Original") { vm.layer(photo.id) { it.copy(cutout = null) } }
-                        Tool("Duplicate") { vm.add(photo.duplicate()); dismissPanel() }
-                        Tool("Copy layer") { vm.copyLayer(photo) }
-                        Tool("Forward") { vm.reorder(photo.id, 1) }
-                        Tool("Backward") { vm.reorder(photo.id, -1) }
-                        Tool("Lock") { vm.layer(photo.id) { it.copy(locked = true) }; dismissPanel() }
-                        Tool("Layer options") { openPanel("Selection") }
+
+    private fun remove(side: Side) {
+        val original = state[side].original ?: return
+        if (!removing.add(side)) return
+        val progress = progress(R.string.removing)
+        inference.execute {
+            var key: String? = null
+            val cutout = runCatching {
+                when (val result = SubjectCutout(applicationContext, files).process(original)) {
+                    is SubjectCutout.Result.Ready -> {
+                        key = result.key
+                        requireNotNull(files.load(result.key, 900))
                     }
-            } else if (selected != null && !selected.locked && selected.kind == LayerKind.TEXT) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { dismissPanel(); vm.select(null) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Back") }
-                    Text(selected.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    IconButton(onClick = { dismissPanel(); vm.undo() }, modifier = Modifier.semantics { contentDescription = "Text toolbar Undo" }) { Text("↶") }
-                    IconButton(onClick = { dismissPanel(); vm.redo() }, modifier = Modifier.semantics { contentDescription = "Text toolbar Redo" }) { Text("↷") }
+                    SubjectCutout.Result.DownloadRequested -> throw DownloadPending()
+                    SubjectCutout.Result.NoSubject -> throw NothingDetected()
                 }
-                ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
-                    Tool("Text Color") { openPanel("Tool: Text Color") }
-                    Tool("Undo") { dismissPanel(); vm.undo() }
-                    Tool("Redo") { dismissPanel(); vm.redo() }
-                    Tool("Bold") { vm.layer(selected.id) { it.copy(bold = !it.bold) } }
-                    Tool("Italic") { vm.layer(selected.id) { it.copy(italic = !it.italic) } }
-                    Tool("Underline") { vm.layer(selected.id) { it.copy(underline = !it.underline) } }
-                    Tool("Strikethrough") { vm.layer(selected.id) { it.copy(strikethrough = !it.strikethrough) } }
-                    Tool("Auto Fit") { vm.layer(selected.id) { it.copy(autoFitText = !it.autoFitText) } }
-                    Tool("Import Font") { pick("font:${selected.id}") }
-                    Tool("Reset Text Style") { vm.layer(selected.id) { it.resetTextStyle() } }
-                    textToolSections.filterNot { it == "Text Color" }.forEach { label ->
-                        Tool(label) { openPanel("Tool: $label") }
+            }
+            main.post {
+                removing.remove(side)
+                if (isDestroyed || state[side].original != original) {
+                    if (!isDestroyed) progress.dismiss()
+                    files.discard(key)
+                    return@post
+                }
+                progress.dismiss()
+                cutout.onSuccess {
+                    val previous = state[side].cutout
+                    val result = requireNotNull(key)
+                    previewPhotos[result] = it
+                    update(state.update(side, state[side].copy(cutout = result, useCutout = true)))
+                    flush(listOf(previous))
+                }.onFailure {
+                    files.discard(key)
+                    val message = when (it) {
+                        is DownloadPending -> R.string.model_downloading
+                        is NothingDetected -> R.string.no_subject
+                        else -> R.string.model_error
                     }
-                    commonToolSections.forEach { label -> Tool(label) { openPanel("Tool: $label") } }
-                    Tool("Duplicate") { vm.add(selected.duplicate()); openPanel("Tool: Edit Text") }
-                    Tool("Copy layer") { vm.copyLayer(selected) }
-                    Tool("Forward") { vm.reorder(selected.id, 1) }
-                    Tool("Backward") { vm.reorder(selected.id, -1) }
-                    Tool("Lock") { vm.layer(selected.id) { it.copy(locked = true) }; dismissPanel() }
-                    Tool("Delete") { vm.remove(selected); dismissPanel() }
-                    Tool("Layer options") { openPanel("Selection") }
-                }
-            } else ToolRow(Modifier.fillMaxWidth().semantics { contentDescription = "Editor tool strip" }, toolStripScroll) {
-                Tool("Text") {
-                    vm.add(PosterLayer(kind = LayerKind.TEXT, name = "Text", width = 820f, height = 230f, text = "Your headline", autoFitText = true))
-                    panel = "Tool: Edit Text"
-                }
-                document.layers.filter { it.slot != null }.forEach { photoLayer ->
-                    Tool(photoLayer.slot ?: "Photo") {
-                        vm.select(photoLayer.id)
-                        panel = if (photoLayer.visible && !photoLayer.locked) "" else "Selection"
-                        if (photoLayer.asset == null && !photoLayer.locked) pick(photoLayer.id)
-                    }
-                }
-                Tool("Undo", vm::undo)
-                Tool("Redo", vm::redo)
-                Tool("Background") { panel = "Background" }
-                Tool("Gradient Studio") { panel = "Gradient Studio" }
-                Tool("Import Background") { pick("global") }
-                Tool("3D Backgrounds") { panel = "3D Backgrounds" }
-                Tool("Shapes") { panel = "Shapes" }
-                Tool("Stickers") { panel = "Stickers" }
-                Tool("Campaign Badges") { panel = "Campaign Badges" }
-                Tool("Emoji") { panel = "Emoji" }
-                Tool("Elements") { panel = "Elements" }
-                Tool("Drawing") { panel = "Drawing" }
-                if (document.mode == PosterMode.VOTING) {
-                    if (document.layers.none { it.slot in listOf("C", "D") }) Tool("Frame") { panel = "Frame" }
-                    Tool("VS Styles") { panel = "VS Styles" }
-                    Tool("Swap A/B photos") { vm.edit { it.swapVotingPhotos() } }
-                }
-                Tool("Layers") { panel = "Layers" }
-                Tool("Canvas") { panel = "Canvas" }
-                Tool("Import image") { pick("new") }
-                if (clipboard != null) Tool("Paste layer") {
-                    vm.pasteLayer()
-                    panel = "Selection"
+                    AlertDialog.Builder(this).setTitle(R.string.background_remover).setMessage(message)
+                        .setPositiveButton(R.string.done, null).show()
                 }
             }
         }
     }
-}
 
-@Composable
-fun ToolRow(
-    modifier: Modifier = Modifier,
-    scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(modifier.fillMaxWidth().horizontalScroll(scrollState),
-        horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically, content = content)
-}
+    private fun showTextTools() {
+        val items = listOf(getString(R.string.add_text), captions.a, captions.b) +
+            state.text.map { it.style.text.replace('\n', ' ').take(44) }
+        AlertDialog.Builder(this).setTitle(R.string.text).setItems(items.toTypedArray()) { _, index ->
+            when (index) {
+                0 -> if (state.text.size < 24) showTextEditor(TextLayer(
+                    y = (.89f - (state.text.size % 5) * .075f).coerceAtLeast(.45f)))
+                    else notice(R.string.text_limit)
+                1 -> showName(Side.A)
+                2 -> showName(Side.B)
+                else -> state.text.getOrNull(index - 3)?.let(::showTextEditor)
+            }
+        }.setNegativeButton(R.string.cancel, null).show()
+    }
 
-@Composable
-fun Tool(label: String, action: () -> Unit) = ToolButton(label, label, 12.dp, action)
+    private fun showTextEditor(layer: TextLayer) {
+        val exists = state.text.any { it.id == layer.id }
+        showLettering(if (exists) R.string.edit_text else R.string.add_text, layer.style, 480, 3,
+            onDelete = if (exists) {
+                { update(state.copy(text = state.text.filterNot { it.id == layer.id })); flush() }
+            } else null) { style ->
+            if (style.text.isBlank()) {
+                if (exists) update(state.copy(text = state.text.filterNot { it.id == layer.id }))
+            } else {
+                val next = if (exists) state.text.map { if (it.id == layer.id) it.copy(style = style) else it }
+                else state.text + layer.copy(style = style)
+                update(state.copy(text = next))
+            }
+            flush()
+        }
+    }
 
-@Composable
-private fun CompactTool(label: String, description: String, action: () -> Unit) =
-    ToolButton(label, description, 5.dp, action)
+    private fun showLettering(title: Int, starting: Lettering, limit: Int, lines: Int,
+        onDelete: (() -> Unit)? = null, onSave: (Lettering) -> Unit) {
+        var style = starting
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(9), dp(15), dp(9))
+        }
+        val input = edit(starting.text, limit, lines)
+        body.addView(input)
+        val options = row().apply { gravity = Gravity.CENTER }
+        val font = action(getString(R.string.font)) {
+            choice(R.string.font, listOf(R.string.font_system, R.string.font_serif, R.string.font_bold,
+                R.string.font_condensed), style.font.ordinal) { style = style.copy(font = Font.entries[it]) }
+        }
+        val align = action(getString(R.string.align)) {
+            choice(R.string.align, listOf(R.string.left, R.string.center, R.string.right), style.align.ordinal) {
+                style = style.copy(align = Align.entries[it])
+            }
+        }
+        val color = action(getString(R.string.color)) {
+            val values = listOf(null, Color.WHITE, Color.BLACK, 0xffffcf57.toInt(), 0xffff5252.toInt(),
+                0xff9bdbff.toInt(), 0xff7bffbc.toInt(), 0xffd399ff.toInt())
+            choice(R.string.color, listOf(R.string.default_color, R.string.white, R.string.black,
+                R.string.gold, R.string.red, R.string.blue, R.string.green, R.string.purple), values.indexOf(style.color)) {
+                style = style.copy(color = values[it])
+            }
+        }
+        options.addView(font)
+        options.addView(align)
+        options.addView(color)
+        body.addView(options)
+        body.addView(label(getString(R.string.font_size), 14f))
+        body.addView(SeekBar(this).apply {
+            contentDescription = getString(R.string.font_size)
+            max = 150
+            progress = (style.size * 100f).toInt() - 50
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    style = style.copy(size = (50 + progress) / 100f)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+            })
+        })
+        body.addView(CheckBox(this).apply {
+            text = getString(R.string.outline)
+            isChecked = style.outline
+            setOnCheckedChangeListener { _, checked -> style = style.copy(outline = checked) }
+        })
+        body.addView(CheckBox(this).apply {
+            text = getString(R.string.shadow)
+            isChecked = style.shadow
+            setOnCheckedChangeListener { _, checked -> style = style.copy(shadow = checked) }
+        })
+        val builder = AlertDialog.Builder(this).setTitle(title)
+            .setView(ScrollView(this).apply { addView(body) })
+            .setPositiveButton(R.string.done) { _, _ -> onSave(style.copy(text = input.text.toString())) }
+            .setNegativeButton(R.string.cancel, null)
+        if (onDelete != null) builder.setNeutralButton(R.string.delete) { _, _ -> onDelete() }
+        builder.show()
+    }
 
-@Composable
-private fun ToolButton(label: String, description: String, horizontalPadding: Dp, action: () -> Unit) {
-    OutlinedButton(
-        onClick = action,
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
-        contentPadding = PaddingValues(horizontal = horizontalPadding),
-    ) { Text(label) }
+    private fun choice(title: Int, options: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+        AlertDialog.Builder(this).setTitle(title)
+            .setSingleChoiceItems(options.map { getString(it) }.toTypedArray(), selected) { dialog, index ->
+                onSelect(index)
+                dialog.dismiss()
+            }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun showExport() {
+        if (exportActive || documentSave != null) return
+        val sizes = PosterOutput.RESOLUTIONS.filter(output::supports)
+        if (sizes.isEmpty()) {
+            notice(R.string.memory_low)
+            return
+        }
+        val display = sizes.map { "$it × $it" }.toTypedArray()
+        var selected = 0
+        AlertDialog.Builder(this).setTitle(R.string.export_title)
+            .setSingleChoiceItems(display, selected) { _, index -> selected = index }
+            .setPositiveButton(R.string.save_gallery) { _, _ -> export(sizes[selected], share = false) }
+            .setNeutralButton(R.string.share_poster) { _, _ -> export(sizes[selected], share = true) }
+            .setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun export(size: Int, share: Boolean) {
+        val snapshot = state
+        val stop = AtomicBoolean()
+        exportStop = stop
+        exportActive = true
+        val progress = progress(R.string.exporting, stop)
+        disk.execute {
+            var rendered: File? = null
+            val result = runCatching {
+                rendered = output.render(snapshot, size, captions, stop)
+                if (!share && Build.VERSION.SDK_INT >= 29) {
+                    output.gallery(requireNotNull(rendered), stop)
+                    rendered?.delete()
+                    rendered = null
+                }
+                rendered
+            }
+            if (result.isFailure) rendered?.delete()
+            main.post {
+                exportActive = false
+                exportStop = null
+                if (!isDestroyed) {
+                    progress.dismiss()
+                    result.onSuccess { file ->
+                        when {
+                            file == null -> notice(R.string.saved)
+                            share -> shareExport(file)
+                            else -> chooseDestination(file)
+                        }
+                    }.onFailure { if (it !is CancellationException) notice(R.string.export_failed) }
+                } else rendered?.delete()
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun chooseDestination(file: File) {
+        documentSave = file
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            type = "image/png"
+            addCategory(Intent.CATEGORY_OPENABLE)
+            putExtra(Intent.EXTRA_TITLE, file.name)
+        }
+        try {
+            startActivityForResult(intent, SAVE_DOCUMENT)
+        } catch (_: android.content.ActivityNotFoundException) {
+            documentSave = null
+            file.delete()
+            notice(R.string.export_failed)
+        }
+    }
+
+    private fun saveDocument(file: File, uri: Uri) {
+        val stop = AtomicBoolean()
+        val progress = progress(R.string.exporting, stop)
+        disk.execute {
+            val result = runCatching { output.copy(file, uri, stop) }
+            if (result.isFailure) runCatching { contentResolver.delete(uri, null, null) }
+            file.delete()
+            main.post {
+                if (!isDestroyed) {
+                    progress.dismiss()
+                    if (result.isSuccess) notice(R.string.saved)
+                    else if (result.exceptionOrNull() !is CancellationException) notice(R.string.export_failed)
+                }
+            }
+        }
+    }
+
+    private fun shareExport(file: File) {
+        val uri = output.shareUri(file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(file.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.share_poster)))
+    }
+
+    private fun edit(value: String, limit: Int, lines: Int) = EditText(this).apply {
+        setText(value)
+        setSelection(text.length)
+        maxLines = lines
+        if (lines == 1) setSingleLine()
+        else inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        filters = arrayOf(InputFilter.LengthFilter(limit))
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        textSize = 18f
+    }
+
+    private fun progress(message: Int, stop: AtomicBoolean? = null): AlertDialog {
+        val box = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(16), dp(24), dp(16))
+            addView(ProgressBar(this@MainActivity), LinearLayout.LayoutParams(dp(35), dp(35)))
+            addView(label(getString(message), 15f).apply { setPaddingRelative(dp(16), 0, 0, 0) })
+        }
+        val builder = AlertDialog.Builder(this).setView(box).setCancelable(false)
+        if (stop != null) builder.setNegativeButton(R.string.cancel) { _, _ -> stop.set(true) }
+        return builder.show()
+    }
+
+    private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+
+    private fun label(value: String, size: Float, bold: Boolean = false) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(ink)
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        if (bold) setTypeface(null, Typeface.BOLD)
+    }
+
+    private fun action(value: String, primary: Boolean = false, run: (View) -> Unit) =
+        label(value, 13f, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(9), 0, dp(9), 0)
+            minimumHeight = dp(48)
+            minWidth = dp(46)
+            setTextColor(if (primary) Color.WHITE else purple)
+            background = if (primary) shape(purple, 9) else ripple()
+            isFocusable = true
+            setOnClickListener(run)
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Button::class.java.name
+                }
+            }
+        }
+
+    private fun divider() = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(-1, dp(1))
+        setBackgroundColor(0xffeee8f3.toInt())
+    }
+
+    private fun shape(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun ripple() = android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x30651abb), null, shape(Color.WHITE, 9))
+    private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
+    private fun notice(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        documentSave?.let { outState.putString("document", it.name) }
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onPause() {
+        flush()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        exportStop?.set(true)
+        main.removeCallbacks(saveLater)
+        super.onDestroy()
+    }
+
+    private class DownloadPending : Exception()
+    private class NothingDetected : Exception()
+
+    companion object {
+        private const val PICK_A = 100
+        private const val PICK_B = 101
+        private const val SAVE_DOCUMENT = 102
+        private val disk = Executors.newSingleThreadExecutor()
+        private val inference = Executors.newSingleThreadExecutor()
+        private val thumbnails = Executors.newSingleThreadExecutor()
+    }
 }
