@@ -1,7 +1,6 @@
 name: Build Android App
 
-# The main branch retains the existing Capacitor workflow.
-# On this Kotlin branch, the familiar manual build entry point invokes only native Android.
+# Manual build of a signed native candidate from main. This does not publish to Play.
 on:
   workflow_dispatch:
 
@@ -11,7 +10,7 @@ permissions:
 
 jobs:
   native-release:
-    if: github.ref == 'refs/heads/feature/native-kotlin-compose-rebuild'
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/native-signed-candidate.yml
     secrets:
       STORE_FILE_BASE64: ${{ secrets.STORE_FILE_BASE64 }}

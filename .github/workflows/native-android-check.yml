@@ -1,7 +1,7 @@
 name: Native Android check
 on:
   push:
-    branches: [feature/native-kotlin-compose-rebuild]
+    branches: [main]
     paths:
       - 'native-android/**'
       - '.github/workflows/native-android-check.yml'

@@ -1,11 +1,6 @@
 name: Native signed candidate
 
 on:
-  push:
-    branches: [feature/native-kotlin-compose-rebuild]
-    paths:
-      - 'native-android/**'
-      - '.github/workflows/native-signed-candidate.yml'
   workflow_dispatch:
   workflow_call:
     secrets:
@@ -28,7 +23,7 @@ permissions:
 
 jobs:
   candidate:
-    if: github.ref == 'refs/heads/feature/native-kotlin-compose-rebuild'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -96,39 +91,26 @@ jobs:
           grep -Fxq 'jar verified.' "$RUNNER_TEMP/vpm-aab-signature.txt"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
           sha256sum "$aab" "$apk"
-      - name: Check main and v9 upload certificates, package identity, Play API target and 16 KB alignment
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check pinned upload certificate, package identity, target API and 16 KB alignment
         run: |
           set -euo pipefail
-          old_dir="$RUNNER_TEMP/vpm-old-v9-aab"
-          mkdir -p "$old_dir"
-          gh run download 39577948457 --repo "$GITHUB_REPOSITORY" --name app-release-aab --dir "$old_dir"
-          old_aab="$old_dir/app-release.aab"
+          export LC_ALL=C
           new_aab=app/build/outputs/bundle/release/app-release.aab
           new_apk=app/build/outputs/apk/release/app-release.apk
-          test -s "$old_aab" && test -s "$new_aab" && test -s "$new_apk"
-          old_fp=$(keytool -printcert -jarfile "$old_aab" | awk -F 'SHA256: ' '/SHA256:/{print $2; exit}' | tr -d '\r')
-          new_fp=$(keytool -printcert -jarfile "$new_aab" | awk -F 'SHA256: ' '/SHA256:/{print $2; exit}' | tr -d '\r')
-          test -n "$old_fp" && test -n "$new_fp"
-          if [ "$old_fp" != "$new_fp" ]; then
-            echo "::error::Historical v9 and Kotlin upload-signing certificates differ."
+          test -s "$new_aab" && test -s "$new_apk"
+          # Public upload certificate, verified against the legacy 10.2 AAB
+          # (run 45854719481) and both native outputs (run 47405605923).
+          # This is not a private signing key or the Play app-signing certificate.
+          expected=F8151D6305F29467B2EBD4F76FDF7FB22E2292D3DBA67C1F8ADEB5DD7DC76629
+          aab_report=$(keytool -printcert -jarfile "$new_aab")
+          apk_report=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$new_apk")
+          aab_fp=$(awk -F 'SHA256: ' '/SHA256:/{print $2; exit}' <<< "$aab_report" | tr -d ':\r' | tr '[:lower:]' '[:upper:]')
+          apk_fp=$(awk -F ': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' <<< "$apk_report" | tr -d '\r' | tr '[:lower:]' '[:upper:]')
+          if [[ "$aab_fp" != "$expected" || "$apk_fp" != "$expected" ]]; then
+            echo "::error::Native outputs must match the verified legacy upload certificate."
             exit 1
           fi
-          echo "Historical v9/Kotlin upload certificate match: $new_fp"
-          # Compare with the latest successful main release, not just historical v9.
-          main_run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build-android.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          test -n "$main_run" && test "$main_run" != null
-          main_dir=$(mktemp -d "$RUNNER_TEMP/vpm-main-aab.XXXXXXXX")
-          gh run download "$main_run" --repo "$GITHUB_REPOSITORY" --name app-release-aab --dir "$main_dir"
-          main_fp=$(keytool -printcert -jarfile "$main_dir/app-release.aab" | awk -F 'SHA256: ' '/SHA256:/{print $2; exit}' | tr -d '\r')
-          apk_fp=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$new_apk" | awk -F ': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr '[:lower:]' '[:upper:]')
-          normalized_aab_fp=$(printf '%s' "$new_fp" | tr -d ':' | tr '[:lower:]' '[:upper:]')
-          if [[ -z "$main_fp" || "$main_fp" != "$new_fp" || "$apk_fp" != "$normalized_aab_fp" ]]; then
-            echo "::error::Main AAB, Kotlin AAB and Kotlin APK signing certificates must match."
-            exit 1
-          fi
-          echo "Main run $main_run and both native outputs use the same upload certificate."
+          echo "Both native outputs match the verified legacy upload certificate."
           package_line=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$new_apk" | grep -m1 '^package:')
           if [[ "$package_line" != *"name='com.awisogera.votingpostermaker'"* ]]; then
             echo "::error::Unexpected Kotlin application ID."
