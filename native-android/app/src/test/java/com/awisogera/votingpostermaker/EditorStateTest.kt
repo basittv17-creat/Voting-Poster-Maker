@@ -31,6 +31,24 @@ class EditorStateTest {
         assertEquals(EditorState(), StateCodec.decode("{}"))
     }
 
+    @Test fun candidatePhotoZoomIsIndependentAndClamped() {
+        val initial = EditorState(
+            a = Candidate(original = "photo-a"),
+            b = Candidate(original = "photo-b"),
+        )
+        val zoomedA = initial.update(Side.A, initial.a.move(0f, 0f, 1.15f))
+        assertEquals(1.15f, zoomedA.a.zoom, 0.001f)
+        assertEquals(1f, zoomedA.b.zoom, 0f)
+
+        val zoomedB = zoomedA.update(Side.B, zoomedA.b.move(0f, 0f, 1f / 1.15f))
+        assertEquals(1.15f, zoomedA.a.zoom, 0.001f)
+        assertEquals(1f / 1.15f, zoomedB.b.zoom, 0.001f)
+        assertEquals(zoomedA.a, zoomedB.a)
+
+        assertEquals(4f, initial.a.move(0f, 0f, 100f).zoom, 0f)
+        assertEquals(.5f, initial.b.move(0f, 0f, .01f).zoom, 0f)
+    }
+
     @Test fun everyTemplateHasAnIndependentStableId() {
         assertEquals(50, Templates.all.size)
         assertEquals(50, Templates.all.map { it.id }.toSet().size)

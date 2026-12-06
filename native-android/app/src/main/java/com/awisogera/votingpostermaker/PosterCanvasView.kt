@@ -35,6 +35,18 @@ internal class PosterCanvasView(
     private fun artY(y: Float) = (y - top) * 1000f / edge
 
     private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+            val focusX = artX(detector.focusX)
+            val focusY = artY(detector.focusY)
+            val focusedSide = Side.entries.firstOrNull { candidate ->
+                Templates[state.template].slot(candidate).contains(focusX, focusY) &&
+                    state[candidate].original != null
+            }
+            if (focusedSide != null) side = focusedSide
+            val selected = side
+            return (selected != null && state[selected].original != null) || layerId != null
+        }
+
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             val selected = side
             if (selected != null && state[selected].original != null) {
@@ -110,7 +122,9 @@ internal class PosterCanvasView(
         val y = artY(event.y)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             layerId = findText(x, y)?.id
-            side = if (layerId == null) Side.entries.firstOrNull { Templates[state.template].slot(it).contains(x, y) } else null
+            side = if (layerId == null) Side.entries.firstOrNull {
+                Templates[state.template].slot(it).contains(x, y) && state[it].original != null
+            } else null
             lastX = x
             lastY = y
             suppressDrag = false

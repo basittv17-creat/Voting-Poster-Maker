@@ -366,6 +366,24 @@ class MainActivity : Activity() {
             header.addView(action(getString(R.string.close)) { closeName() })
             addView(header)
             addView(input, LinearLayout.LayoutParams(-1, dp(49)))
+            if (state[side].original != null) {
+                val zoom = row().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(label(getString(R.string.zoom_controls), 14f, bold = true),
+                        LinearLayout.LayoutParams(0, dp(46), 1f))
+                    addView(action("−") {
+                        adjustPhotoZoom(side, 1f / 1.15f)
+                    }.apply {
+                        contentDescription = getString(R.string.zoom_out)
+                    }, LinearLayout.LayoutParams(dp(52), dp(46)))
+                    addView(action("+") {
+                        adjustPhotoZoom(side, 1.15f)
+                    }.apply {
+                        contentDescription = getString(R.string.zoom_in)
+                    }, LinearLayout.LayoutParams(dp(52), dp(46)))
+                }
+                addView(zoom)
+            }
             val actions = row().apply {
                 gravity = Gravity.END
                 addView(action(getString(R.string.style)) {
@@ -392,6 +410,16 @@ class MainActivity : Activity() {
         }
         namePanel.removeAllViews()
         namePanel.addView(panel)
+    }
+
+    private fun adjustPhotoZoom(side: Side, factor: Float) {
+        if (exportActive) return
+        val current = state[side]
+        if (current.original == null) return
+        val next = current.move(0f, 0f, factor)
+        if (next == current) return
+        update(state.update(side, next))
+        flush()
     }
 
     private fun closeName() {

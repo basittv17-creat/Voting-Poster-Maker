@@ -22,6 +22,9 @@
     <string name="enter_name">امیدوار %1$s کا نام</string>
     <string name="enter_name_simple">امیدوار کا نام بدلیں</string>
     <string name="style">انداز</string>
+    <string name="zoom_controls">تصویر کا زوم</string>
+    <string name="zoom_in">زوم اِن کریں</string>
+    <string name="zoom_out">زوم آؤٹ کریں</string>
     <string name="reset_fit">پوری تصویر</string>
     <string name="done">مکمل</string>
     <string name="remove_prompt">اس تصویر کا پس منظر اپنے فون پر ہٹائیں؟</string>

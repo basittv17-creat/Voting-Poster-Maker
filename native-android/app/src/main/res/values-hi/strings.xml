@@ -22,6 +22,9 @@
     <string name="enter_name">उम्मीदवार %1$s का नाम</string>
     <string name="enter_name_simple">उम्मीदवार का नाम बदलें</string>
     <string name="style">स्टाइल</string>
+    <string name="zoom_controls">फ़ोटो ज़ूम</string>
+    <string name="zoom_in">ज़ूम इन करें</string>
+    <string name="zoom_out">ज़ूम आउट करें</string>
     <string name="reset_fit">पूरी फ़ोटो</string>
     <string name="done">हो गया</string>
     <string name="remove_prompt">इस फ़ोटो का बैकग्राउंड अपने फ़ोन पर हटाएँ?</string>
