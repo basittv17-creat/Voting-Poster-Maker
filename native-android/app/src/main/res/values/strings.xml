@@ -79,4 +79,56 @@
         <item>Vote Battle</item>
         <item>Election Edition</item>
     </string-array>
+    <string-array name="template_names">
+        <item>Election Battle</item>
+        <item>Thunder Clash</item>
+        <item>Strong Contest</item>
+        <item>Copper Arena</item>
+        <item>Fire and Ice</item>
+        <item>Emerald Laurel</item>
+        <item>Jasmine Honor</item>
+        <item>Olive Council</item>
+        <item>Teal Victory</item>
+        <item>Grand Wreath</item>
+        <item>Royal Crown</item>
+        <item>Amethyst Court</item>
+        <item>Velvet Chamber</item>
+        <item>Sapphire Palace</item>
+        <item>Royal Onyx</item>
+        <item>White Studio</item>
+        <item>Porcelain Duel</item>
+        <item>Linen Ballot</item>
+        <item>Ink and Sand</item>
+        <item>Rose Quartz</item>
+        <item>Split Light</item>
+        <item>Solar Eclipse</item>
+        <item>Night and Day</item>
+        <item>Aurora Rift</item>
+        <item>Crimson Horizon</item>
+        <item>Gold Medal</item>
+        <item>Silver Finals</item>
+        <item>Bronze Trophy</item>
+        <item>Opal Championship</item>
+        <item>Platinum Award</item>
+        <item>Civic Ballot</item>
+        <item>Public Voice</item>
+        <item>Town Hall</item>
+        <item>People Decide</item>
+        <item>Community Vote</item>
+        <item>Prism Debate</item>
+        <item>Triangular Assembly</item>
+        <item>Spectrum Duel</item>
+        <item>Midnight Facets</item>
+        <item>Desert Geometry</item>
+        <item>Neon Face Off</item>
+        <item>Cyber Ballot</item>
+        <item>Luminous Debate</item>
+        <item>Acid Pulse</item>
+        <item>Electric Violet</item>
+        <item>Editorial Vote</item>
+        <item>Ballot Broadsheet</item>
+        <item>Assembly Journal</item>
+        <item>Council Edition</item>
+        <item>Public Record</item>
+    </string-array>
 </resources>
