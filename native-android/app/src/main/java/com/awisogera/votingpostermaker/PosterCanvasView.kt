@@ -34,7 +34,7 @@ internal class PosterCanvasView(
     ).coerceAtLeast(1f)
     private val artHeight get() = artWidth * PosterDimensions.HEIGHT / PosterDimensions.WIDTH
     private val left get() = (width - artWidth) / 2f
-    private val top get() = (height - artHeight) / 2f
+    private val top get() = ((height - artHeight) / 2f - 5f * resources.displayMetrics.density).coerceAtLeast(0f)
     private fun artX(x: Float) = (x - left) * PosterDimensions.ART_UNITS / artWidth
     private fun artY(y: Float) = (y - top) * PosterDimensions.ART_UNITS / artHeight
 
@@ -168,44 +168,74 @@ internal class ToolIcon(context: Context, private val tool: Int) : View(context)
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private val path = android.graphics.Path()
 
+    private val palette = when (tool) {
+        0 -> intArrayOf(0xffb12cff.toInt(), 0xff7110d5.toInt())
+        1 -> intArrayOf(0xff16c9ff.toInt(), 0xff0872e7.toInt())
+        2 -> intArrayOf(0xffffca45.toInt(), 0xfff27a00.toInt())
+        3 -> intArrayOf(0xff27e6a0.toInt(), 0xff008b60.toInt())
+        else -> intArrayOf(0xffff68c7.toInt(), 0xffdf087f.toInt())
+    }
+
     override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
         val save = canvas.save()
         canvas.scale(width / 32f, height / 32f)
-        paint.color = Color.rgb(101, 26, 187)
-        paint.strokeWidth = 2f
+
+        // Glossy gradient tile with a fine highlight rim.
+        paint.style = android.graphics.Paint.Style.FILL
+        paint.shader = android.graphics.LinearGradient(0f, 0f, 32f, 32f,
+            palette[0], palette[1], android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(1f, 1f, 31f, 31f, 8f, 8f, paint)
+        paint.shader = null
+        paint.color = 0x75ffffff
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = 1f
+        canvas.drawRoundRect(1.5f, 1.5f, 30.5f, 30.5f, 8f, 8f, paint)
+
+        paint.color = Color.WHITE
+        paint.strokeWidth = 2.15f
         paint.strokeCap = android.graphics.Paint.Cap.ROUND
+        paint.strokeJoin = android.graphics.Paint.Join.ROUND
         paint.style = android.graphics.Paint.Style.STROKE
         when (tool) {
             0, 1 -> {
-                canvas.drawRoundRect(4f, 6f, 28f, 26f, 3f, 3f, paint)
+                canvas.drawRoundRect(6f, 7f, 26f, 25f, 3f, 3f, paint)
                 canvas.drawCircle(21f, 12f, 2f, paint)
                 path.reset()
-                path.moveTo(5f, 23f)
-                path.lineTo(12f, 15f)
-                path.lineTo(19f, 22f)
-                path.lineTo(23f, 18f)
-                path.lineTo(27f, 22f)
+                path.moveTo(7f, 22f)
+                path.lineTo(13f, 15f)
+                path.lineTo(18f, 20f)
+                path.lineTo(22f, 16f)
+                path.lineTo(25f, 20f)
                 canvas.drawPath(path, paint)
-            }
-            2 -> {
-                canvas.drawRoundRect(6f, 4f, 27f, 23f, 3f, 3f, paint)
-                canvas.drawLine(3f, 9f, 3f, 27f, paint)
-                canvas.drawLine(3f, 27f, 24f, 27f, paint)
-                canvas.drawLine(11f, 10f, 22f, 10f, paint)
-                canvas.drawLine(11f, 16f, 22f, 16f, paint)
-            }
-            3 -> {
-                canvas.drawLine(7f, 26f, 25f, 8f, paint)
-                canvas.drawLine(17f, 12f, 21f, 16f, paint)
-                for ((x, y) in listOf(8f to 8f, 25f to 24f)) {
-                    canvas.drawLine(x - 3, y, x + 3, y, paint)
-                    canvas.drawLine(x, y - 3, x, y + 3, paint)
+                if (tool == 1) {
+                    canvas.drawLine(24f, 5f, 24f, 12f, paint)
+                    canvas.drawLine(20.5f, 8.5f, 27.5f, 8.5f, paint)
                 }
             }
+            2 -> {
+                canvas.drawRoundRect(8f, 4.5f, 25f, 25f, 3f, 3f, paint)
+                canvas.drawLine(12f, 10f, 21f, 10f, paint)
+                canvas.drawLine(12f, 15f, 21f, 15f, paint)
+                canvas.drawLine(12f, 20f, 19f, 20f, paint)
+                canvas.drawLine(5f, 9f, 5f, 27f, paint)
+                canvas.drawLine(5f, 27f, 22f, 27f, paint)
+            }
+            3 -> {
+                canvas.drawLine(8f, 25f, 24f, 8f, paint)
+                canvas.drawLine(18f, 11f, 22f, 15f, paint)
+                canvas.drawLine(7f, 7f, 11f, 7f, paint)
+                canvas.drawLine(9f, 5f, 9f, 9f, paint)
+                canvas.drawLine(23f, 23f, 27f, 23f, paint)
+                canvas.drawLine(25f, 21f, 25f, 25f, paint)
+                canvas.drawLine(20f, 5f, 20f, 8f, paint)
+                canvas.drawLine(18.5f, 6.5f, 21.5f, 6.5f, paint)
+            }
             else -> {
-                canvas.drawLine(7f, 7f, 25f, 7f, paint)
-                canvas.drawLine(16f, 7f, 16f, 26f, paint)
-                canvas.drawLine(12f, 26f, 20f, 26f, paint)
+                paint.textSize = 23f
+                paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                paint.style = android.graphics.Paint.Style.FILL
+                canvas.drawText("T", 8f, 25f, paint)
             }
         }
         canvas.restoreToCount(save)
