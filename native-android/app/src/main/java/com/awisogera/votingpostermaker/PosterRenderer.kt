@@ -34,12 +34,12 @@ internal class PosterRenderer(assets: AssetManager? = null) {
     private val fonts = arrayOf(Typeface.DEFAULT, Typeface.SERIF, Typeface.DEFAULT_BOLD,
         Typeface.create("sans-serif-condensed", Typeface.BOLD))
 
-    fun draw(canvas: Canvas, size: Float, state: EditorState, photos: Map<String, Bitmap>,
+    fun draw(canvas: Canvas, width: Float, height: Float, state: EditorState, photos: Map<String, Bitmap>,
         captions: Captions, editor: Boolean, backdrop: Bitmap? = null) {
-        if (size <= 0) return
+        if (width <= 0 || height <= 0) return
         val template = Templates[state.template]
         val save = canvas.save()
-        canvas.scale(size / 1000f, size / 1000f)
+        canvas.scale(width / PosterDimensions.ART_UNITS, height / PosterDimensions.ART_UNITS)
         canvas.clipRect(0f, 0f, 1000f, 1000f)
         if (backdrop == null) {
             drawBackdrop(canvas, template, captions)
@@ -59,10 +59,17 @@ internal class PosterRenderer(assets: AssetManager? = null) {
         canvas.restoreToCount(save)
     }
 
+    fun draw(canvas: Canvas, size: Float, state: EditorState, photos: Map<String, Bitmap>,
+        captions: Captions, editor: Boolean, backdrop: Bitmap? = null) =
+        draw(canvas, size, size, state, photos, captions, editor, backdrop)
+
     fun backdrop(template: Template, captions: Captions, size: Int): Bitmap =
-        Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+        backdrop(template, captions, size, size)
+
+    fun backdrop(template: Template, captions: Captions, width: Int, height: Int): Bitmap =
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
             val canvas = Canvas(it)
-            canvas.scale(size / 1000f, size / 1000f)
+            canvas.scale(width / PosterDimensions.ART_UNITS, height / PosterDimensions.ART_UNITS)
             drawBackdrop(canvas, template, captions)
         }
 

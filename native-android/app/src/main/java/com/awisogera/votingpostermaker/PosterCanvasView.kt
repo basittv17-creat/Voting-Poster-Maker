@@ -20,7 +20,7 @@ internal class PosterCanvasView(
 ) : View(context) {
     private val renderer = PosterRenderer(context.assets)
     private var backdrop: Bitmap? = null
-    private var backdropKey: Pair<String, Int>? = null
+    private var backdropKey: Triple<String, Int, Int>? = null
     var state = EditorState()
     var photos: Map<String, Bitmap> = emptyMap()
     private var side: Side? = null
@@ -28,11 +28,15 @@ internal class PosterCanvasView(
     private var lastX = 0f
     private var lastY = 0f
     private var suppressDrag = false
-    private val edge get() = minOf(width, height).toFloat().coerceAtLeast(1f)
-    private val left get() = (width - edge) / 2f
-    private val top get() = (height - edge) / 2f
-    private fun artX(x: Float) = (x - left) * 1000f / edge
-    private fun artY(y: Float) = (y - top) * 1000f / edge
+    private val artWidth get() = minOf(
+        width.toFloat(),
+        height * PosterDimensions.WIDTH.toFloat() / PosterDimensions.HEIGHT,
+    ).coerceAtLeast(1f)
+    private val artHeight get() = artWidth * PosterDimensions.HEIGHT / PosterDimensions.WIDTH
+    private val left get() = (width - artWidth) / 2f
+    private val top get() = (height - artHeight) / 2f
+    private fun artX(x: Float) = (x - left) * PosterDimensions.ART_UNITS / artWidth
+    private fun artY(y: Float) = (y - top) * PosterDimensions.ART_UNITS / artHeight
 
     private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
@@ -102,13 +106,16 @@ internal class PosterCanvasView(
         super.onDraw(canvas)
         val save = canvas.save()
         canvas.translate(left, top)
-        val pixels = edge.toInt().coerceIn(1, 1200)
-        val key = state.template to pixels
+        val pixelsWidth = artWidth.toInt().coerceIn(1, 1200)
+        val pixelsHeight = artHeight.toInt().coerceIn(1, 1200)
+        val key = Triple(state.template, pixelsWidth, pixelsHeight)
         if (backdropKey != key) {
-            backdrop = runCatching { renderer.backdrop(Templates[state.template], captions, pixels) }.getOrNull()
+            backdrop = runCatching {
+                renderer.backdrop(Templates[state.template], captions, pixelsWidth, pixelsHeight)
+            }.getOrNull()
             backdropKey = key
         }
-        renderer.draw(canvas, edge, state, photos, captions, editor = true, backdrop = backdrop)
+        renderer.draw(canvas, artWidth, artHeight, state, photos, captions, editor = true, backdrop = backdrop)
         canvas.restoreToCount(save)
     }
 

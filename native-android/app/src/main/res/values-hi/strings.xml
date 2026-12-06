@@ -2,8 +2,8 @@
     <string name="app_name">वोटिंग पोस्टर मेकर</string>
     <string name="save">सेव करें</string>
     <string name="more_options">और विकल्प</string>
-    <string name="poster_canvas">वर्गाकार पोस्टर कैनवास</string>
-    <string name="square_format">1:1 वर्गाकार पोस्टर</string>
+    <string name="poster_canvas">1030 × 961 पोस्टर कैनवास</string>
+    <string name="square_format">1030 × 961 पिक्सेल पोस्टर</string>
     <string name="a_photo">A की फ़ोटो</string>
     <string name="b_photo">B की फ़ोटो</string>
     <string name="templates">टेम्पलेट</string>
@@ -64,7 +64,7 @@
     <string name="shadow">छाया</string>
     <string name="delete">हटाएँ</string>
     <string name="memory_low">फ़ोन की मेमोरी खाली करके फिर कोशिश करें।</string>
-    <string name="export_title">वर्गाकार पोस्टर एक्सपोर्ट करें</string>
+    <string name="export_title">1030 × 961 पोस्टर एक्सपोर्ट करें</string>
     <string name="save_gallery">पोस्टर सेव करें</string>
     <string name="share_poster">पोस्टर शेयर करें</string>
     <string name="exporting">पोस्टर तैयार हो रहा है…</string>

@@ -39,7 +39,7 @@ class PosterIntegrationTest {
         "Election Edition"), "امیدوار A", "उम्मीदवार B")
 
     @Test fun rendersAllFiftyTemplatesDeterministically() {
-        val image = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        val image = Bitmap.createBitmap(256, 239, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(image)
         val renderer = PosterRenderer(context.assets)
         val tested = mutableSetOf<String>()
@@ -52,14 +52,14 @@ class PosterIntegrationTest {
             assertTrue(a.right < b.left && a.top >= 0 && b.right <= 1000f)
             assertTrue(template.plate(Side.B).bottom <= 1000f)
             image.eraseColor(Color.TRANSPARENT)
-            renderer.draw(canvas, 256f, state, emptyMap(), captions, editor = false)
+            renderer.draw(canvas, 256f, 239f, state, emptyMap(), captions, editor = false)
             val first = checksum(image)
             assertTrue("Duplicate: ${template.id}", tested.add(first))
             image.eraseColor(Color.MAGENTA)
-            renderer.draw(canvas, 256f, state, emptyMap(), captions, editor = false)
+            renderer.draw(canvas, 256f, 239f, state, emptyMap(), captions, editor = false)
             assertEquals("Background depends on preceding draw: ${template.id}", first, checksum(image))
             image.eraseColor(Color.TRANSPARENT)
-            renderer.draw(canvas, 256f, state, emptyMap(), captions, editor = true)
+            renderer.draw(canvas, 256f, 239f, state, emptyMap(), captions, editor = true)
             assertNotEquals(first, checksum(image))
         }
         image.recycle()
@@ -68,14 +68,14 @@ class PosterIntegrationTest {
 
     @Test fun reusedRendererKeepsFreshBitmapsOpaqueAfterOutlinedVersus() {
         val renderer = PosterRenderer(context.assets)
-        val first = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
-        val second = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        val first = Bitmap.createBitmap(256, 239, Bitmap.Config.ARGB_8888)
+        val second = Bitmap.createBitmap(256, 239, Bitmap.Config.ARGB_8888)
         try {
             // This family leaves the shared paint in STROKE mode after drawing the VS badge.
             val studio = Templates.all.first { it.family == Family.STUDIO }
             val state = EditorState(studio.id)
-            renderer.draw(Canvas(first), 256f, state, emptyMap(), captions, editor = false)
-            renderer.draw(Canvas(second), 256f, state, emptyMap(), captions, editor = false)
+            renderer.draw(Canvas(first), 256f, 239f, state, emptyMap(), captions, editor = false)
+            renderer.draw(Canvas(second), 256f, 239f, state, emptyMap(), captions, editor = false)
             assertEquals(checksum(first), checksum(second))
             val pixels = IntArray(second.width * second.height)
             second.getPixels(pixels, 0, second.width, 0, 0, second.width, second.height)
@@ -87,23 +87,23 @@ class PosterIntegrationTest {
         }
     }
 
-    @Test fun exportsExactSquareDimensions() {
+    @Test fun exportsExact1030By961Dimensions() {
         val output = PosterOutput(context, PosterFiles(context))
-        for (size in PosterOutput.RESOLUTIONS) {
-            if (size == 4096 && !output.supports(size)) continue
-            val file = output.render(EditorState(), size, captions, AtomicBoolean())
+        for (width in PosterOutput.RESOLUTIONS) {
+            if (!output.supports(width)) continue
+            val file = output.render(EditorState(), width, captions, AtomicBoolean())
             try {
                 val bounds = BitmapFactory.Options().also { it.inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(file.path, bounds)
-                assertEquals(size, bounds.outWidth)
-                assertEquals(size, bounds.outHeight)
+                assertEquals(PosterDimensions.WIDTH, bounds.outWidth)
+                assertEquals(PosterDimensions.HEIGHT, bounds.outHeight)
             } finally {
                 file.delete()
             }
         }
     }
 
-    @Test fun opensSquareEditorWithFivePrimaryTools() {
+    @Test fun opens1030By961EditorWithFivePrimaryTools() {
         val activity = instrumentation.startActivitySync(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {

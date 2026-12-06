@@ -2,6 +2,14 @@ package com.awisogera.votingpostermaker
 
 import android.graphics.RectF
 
+internal object PosterDimensions {
+    const val WIDTH = 1030
+    const val HEIGHT = 961
+    const val THUMBNAIL_WIDTH = 224
+    const val THUMBNAIL_HEIGHT = 209
+    const val ART_UNITS = 1000f
+}
+
 internal enum class Family { BATTLE, LAUREL, ROYAL, STUDIO, SPLIT, MEDALS, CIVIC, MOSAIC, NEON, EDITORIAL }
 internal enum class Frame { ROUND, CUT, ARCH, OVAL, TICKET }
 

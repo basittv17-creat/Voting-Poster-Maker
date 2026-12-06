@@ -2,8 +2,8 @@
     <string name="app_name">ووٹنگ پوسٹر میکر</string>
     <string name="save">محفوظ کریں</string>
     <string name="more_options">مزید اختیارات</string>
-    <string name="poster_canvas">مربع پوسٹر کینوس</string>
-    <string name="square_format">1:1 مربع پوسٹر</string>
+    <string name="poster_canvas">1030 × 961 پوسٹر کینوس</string>
+    <string name="square_format">1030 × 961 پکسل پوسٹر</string>
     <string name="a_photo">A کی تصویر</string>
     <string name="b_photo">B کی تصویر</string>
     <string name="templates">ٹیمپلیٹس</string>
@@ -64,7 +64,7 @@
     <string name="shadow">سایہ</string>
     <string name="delete">حذف کریں</string>
     <string name="memory_low">فون کی میموری خالی کر کے دوبارہ کوشش کریں۔</string>
-    <string name="export_title">مربع پوسٹر ایکسپورٹ کریں</string>
+    <string name="export_title">1030 × 961 پوسٹر ایکسپورٹ کریں</string>
     <string name="save_gallery">پوسٹر محفوظ کریں</string>
     <string name="share_poster">پوسٹر شیئر کریں</string>
     <string name="exporting">پوسٹر تیار ہو رہا ہے…</string>

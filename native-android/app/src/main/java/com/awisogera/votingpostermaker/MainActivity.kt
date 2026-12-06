@@ -461,9 +461,17 @@ class MainActivity : Activity() {
                 if (previews.get(item.id) == null && queuedPreviews.add(item.id)) {
                     thumbnails.execute {
                         val image = runCatching {
-                            Bitmap.createBitmap(224, 224, Bitmap.Config.ARGB_8888).also {
-                                thumbnailRenderer.draw(Canvas(it), 224f, EditorState(template = item.id),
-                                    emptyMap(), captions, editor = true)
+                            Bitmap.createBitmap(
+                                PosterDimensions.THUMBNAIL_WIDTH,
+                                PosterDimensions.THUMBNAIL_HEIGHT,
+                                Bitmap.Config.ARGB_8888,
+                            ).also {
+                                thumbnailRenderer.draw(
+                                    Canvas(it),
+                                    PosterDimensions.THUMBNAIL_WIDTH.toFloat(),
+                                    PosterDimensions.THUMBNAIL_HEIGHT.toFloat(),
+                                    EditorState(template = item.id), emptyMap(), captions, editor = true,
+                                )
                             }
                         }.getOrNull()
                         main.post {
@@ -715,7 +723,7 @@ class MainActivity : Activity() {
             notice(R.string.memory_low)
             return
         }
-        val display = sizes.map { "$it × $it" }.toTypedArray()
+        val display = sizes.map { "$it × ${PosterDimensions.HEIGHT} px" }.toTypedArray()
         var selected = 0
         AlertDialog.Builder(this).setTitle(R.string.export_title)
             .setSingleChoiceItems(display, selected) { _, index -> selected = index }

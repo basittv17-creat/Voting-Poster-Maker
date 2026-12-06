@@ -18,7 +18,7 @@ internal class PosterOutput(private val context: Context, private val files: Pos
         val manager = context.getSystemService(ActivityManager::class.java)
         val runtime = Runtime.getRuntime()
         val freeHeap = runtime.maxMemory() - runtime.totalMemory() + runtime.freeMemory()
-        val estimate = pixels.toLong() * pixels * 4 + (if (pixels > 2160) 42 else 22) * 1048576L
+        val estimate = pixels.toLong() * PosterDimensions.HEIGHT * 4 + 22 * 1048576L
         return pixels in RESOLUTIONS && (!manager.isLowRamDevice || pixels <= 2160) && freeHeap > estimate
     }
 
@@ -30,7 +30,7 @@ internal class PosterOutput(private val context: Context, private val files: Pos
         folder.listFiles()?.filter { it.isFile && it.lastModified() < keepAfter }?.forEach(File::delete)
         val target = File.createTempFile("VotingPoster-", ".png", folder)
         val bitmap = try {
-            Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
+            Bitmap.createBitmap(pixels, PosterDimensions.HEIGHT, Bitmap.Config.ARGB_8888)
         } catch (failure: Throwable) {
             target.delete()
             throw failure
@@ -46,7 +46,10 @@ internal class PosterOutput(private val context: Context, private val files: Pos
                     images[key] = requireNotNull(files.load(key, decodeLimit))
                 }
             }
-            PosterRenderer(context.assets).draw(Canvas(bitmap), pixels.toFloat(), state, images, captions, editor = false)
+            PosterRenderer(context.assets).draw(
+                Canvas(bitmap), pixels.toFloat(), PosterDimensions.HEIGHT.toFloat(),
+                state, images, captions, editor = false,
+            )
             checkActive(stop)
             target.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             checkActive(stop)
@@ -102,6 +105,6 @@ internal class PosterOutput(private val context: Context, private val files: Pos
     }
 
     companion object {
-        val RESOLUTIONS = listOf(1080, 2160, 4096)
+        val RESOLUTIONS = listOf(PosterDimensions.WIDTH)
     }
 }
