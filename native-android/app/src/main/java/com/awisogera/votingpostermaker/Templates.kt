@@ -10,7 +10,7 @@ internal object PosterDimensions {
     const val ART_UNITS = 1000f
 }
 
-internal enum class Family { BATTLE, LAUREL, ROYAL, STUDIO, SPLIT, MEDALS, CIVIC, MOSAIC, NEON, EDITORIAL }
+internal enum class Family { BATTLE, LAUREL, ROYAL, STUDIO, SPLIT, MEDALS, CIVIC, MOSAIC, NEON, EDITORIAL, SIGNATURE }
 internal enum class Frame { ROUND, CUT, ARCH, OVAL, TICKET }
 
 internal data class Template(
@@ -27,31 +27,37 @@ internal data class Template(
         Family.BATTLE, Family.SPLIT -> listOf(Frame.ROUND, Frame.CUT, Frame.ARCH, Frame.TICKET, Frame.OVAL)
         Family.LAUREL, Family.MEDALS -> listOf(Frame.OVAL, Frame.ARCH, Frame.ROUND, Frame.CUT, Frame.TICKET)
         Family.ROYAL, Family.CIVIC -> listOf(Frame.ARCH, Frame.CUT, Frame.TICKET, Frame.OVAL, Frame.ROUND)
+        Family.SIGNATURE -> listOf(Frame.ROUND)[edition]
         else -> Frame.entries
     }[edition]
 
     fun slot(side: Side): RectF {
+        if (family == Family.SIGNATURE) {
+            return if (side == Side.A) RectF(54f, 205f, 451f, 828f)
+            else RectF(549f, 205f, 946f, 828f)
+        }
         val margin = when (family) {
             Family.MEDALS, Family.LAUREL -> 75f
             Family.STUDIO, Family.EDITORIAL -> 49f
             else -> 58f
         } + (edition % 3) * 6f
         val inner = if (family == Family.SPLIT || family == Family.NEON) 435f else 449f
+        // Larger portrait windows use most of the available vertical space.
         val top = when (family) {
-            Family.MEDALS, Family.LAUREL -> 330f
-            Family.EDITORIAL, Family.MOSAIC -> 270f
-            else -> 298f
-        } + (edition / 2) * 10f - 28f
-        val bottom = if (family == Family.STUDIO || family == Family.EDITORIAL) 746f else 757f
+            Family.MEDALS, Family.LAUREL -> 226f
+            Family.EDITORIAL, Family.MOSAIC -> 212f
+            else -> 218f
+        } + (edition / 2) * 4f
+        val bottom = 835f
         return if (side == Side.A) RectF(margin, top, inner, bottom)
         else RectF(1000f - inner, top, 1000f - margin, bottom)
     }
 
-    // Keep every candidate name plate aligned close to the poster's lower edge.
-    // The photo windows sit slightly higher to create a clear separation.
+    // Name plates sit close to the enlarged photo windows near the poster's lower edge.
     fun plate(side: Side): RectF {
         val photoSlot = slot(side)
-        return RectF(photoSlot.left, 855f, photoSlot.right, 938f)
+        val top = if (family == Family.SIGNATURE) 846f else 847f
+        return RectF(photoSlot.left, top, photoSlot.right, 950f)
     }
 }
 
@@ -124,7 +130,8 @@ internal object Templates {
         "assembly-journal" to "356048 996334 283a36",
         "council-edition" to "46375e 95445b 51354e",
         "public-record" to "36455c 77605a 392c37",
-    )
+    ) + group(Family.SIGNATURE,
+        "royal-signature" to "0b2d78 5b159b f6c85c")
 
     private val byId = all.associateBy(Template::id)
     operator fun get(id: String) = byId[id] ?: all.first()

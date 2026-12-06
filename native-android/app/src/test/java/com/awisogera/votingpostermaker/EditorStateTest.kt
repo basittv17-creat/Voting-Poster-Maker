@@ -2,6 +2,7 @@ package com.awisogera.votingpostermaker
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EditorStateTest {
@@ -50,9 +51,12 @@ class EditorStateTest {
     }
 
     @Test fun everyTemplateHasAnIndependentStableId() {
-        assertEquals(50, Templates.all.size)
-        assertEquals(50, Templates.all.map { it.id }.toSet().size)
-        assertEquals(10, Templates.all.map { it.family }.toSet().size)
+        assertEquals(51, Templates.all.size)
+        assertEquals(51, Templates.all.map { it.id }.toSet().size)
+        assertEquals(11, Templates.all.map { it.family }.toSet().size)
         assertEquals("election-battle", Templates["missing"].id)
+        assertEquals("royal-signature", Templates["royal-signature"].id)
+        assertTrue(Templates.all.all { it.slot(Side.A).height() >= 590f })
+        assertTrue(Templates.all.all { it.plate(Side.A).top - it.slot(Side.A).bottom <= 20f })
     }
 }

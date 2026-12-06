@@ -166,6 +166,26 @@ internal class PosterRenderer(assets: AssetManager? = null) {
                 for (y in listOf(45f, 52f, 250f, 904f, 959f, 966f)) line(c, 49f, y, 951f, y, line, 2f)
                 diamond(c, 500f, 930f, 31f, 13f, t.accent)
             }
+            Family.SIGNATURE -> {
+                // Blue-to-violet energy rays radiate behind the two portrait windows.
+                for (n in 0..18) {
+                    val x = n * 56f - 4f
+                    val hue = if (x < 500f) t.left else t.right
+                    line(c, 500f, 166f, x, 1000f, alpha(hue, 48 + n % 4 * 15), 3f)
+                }
+                // Gold flourishes frame the sides without covering either photo window.
+                polygon(c, alpha(t.accent, 220), 0f, 250f, 55f, 260f, 150f, 326f, 0f, 300f)
+                polygon(c, alpha(t.accent, 220), 1000f, 250f, 945f, 260f, 850f, 326f, 1000f, 300f)
+                polygon(c, alpha(t.accent, 175), 0f, 884f, 175f, 1000f, 0f, 1000f)
+                polygon(c, alpha(t.accent, 175), 1000f, 884f, 825f, 1000f, 1000f, 1000f)
+                for (n in 0..12) {
+                    val y = 265f + n * 48f
+                    star(c, 32f + n % 3 * 8f, y, 5f + n % 3 * 2f, alpha(t.accent, 150))
+                    star(c, 968f - n % 3 * 8f, y, 5f + n % 3 * 2f, alpha(t.accent, 150))
+                }
+                border(c, 18f, 34f, alpha(t.accent, 150), 2.5f)
+                line(c, 70f, 966f, 930f, 966f, alpha(t.accent, 190), 4f)
+            }
         }
         if (!light) {
             for (n in 0..29) {
@@ -178,6 +198,10 @@ internal class PosterRenderer(assets: AssetManager? = null) {
     }
 
     private fun heading(c: Canvas, t: Template) {
+        if (t.family == Family.SIGNATURE) {
+            signatureHeading(c, t)
+            return
+        }
         val ink = if (t.light) t.accent else mix(t.accent, Color.WHITE, .48f)
         if (t.family in listOf(Family.BATTLE, Family.LAUREL, Family.ROYAL)) {
             laurel(c, 500f, 220f, 337f, 143f, t.accent)
@@ -190,6 +214,29 @@ internal class PosterRenderer(assets: AssetManager? = null) {
         text(c, Lettering("Voting Poster Maker", font = font, outline = !t.light, shadow = !t.light),
             RectF(145f, 78f, 855f, 154f), ink, 46f, 1)
         line(c, 340f, 177f, 660f, 177f, alpha(t.accent, 190), 3f)
+    }
+
+    private fun signatureHeading(c: Canvas, t: Template) {
+        box.set(204f, 42f, 796f, 143f)
+        fill(0xff071b50.toInt())
+        paint.shader = LinearGradient(box.left, box.top, box.right, box.bottom,
+            0xff103b91.toInt(), 0xff24115c.toInt(), Shader.TileMode.CLAMP)
+        c.drawRoundRect(box, 35f, 35f, paint)
+        paint.shader = null
+        stroke(t.accent, 8f)
+        c.drawRoundRect(box, 35f, 35f, paint)
+        stroke(0x99ffffff.toInt(), 1.5f)
+        box.inset(8f, 8f)
+        c.drawRoundRect(box, 28f, 28f, paint)
+
+        laurel(c, 128f, 170f, 78f, 82f, t.accent)
+        laurel(c, 872f, 170f, 78f, 82f, t.accent)
+        text(c, Lettering("Voting Poster Maker", font = Font.BOLD, outline = true, shadow = true),
+            RectF(230f, 58f, 770f, 126f), Color.WHITE, 52f, 1)
+        line(c, 375f, 171f, 625f, 171f, t.accent, 3f)
+        star(c, 442f, 171f, 12f, t.accent)
+        star(c, 500f, 171f, 19f, t.accent)
+        star(c, 558f, 171f, 12f, t.accent)
     }
 
     private fun drawSlot(c: Canvas, t: Template, side: Side, candidate: Candidate, photo: Bitmap?, editor: Boolean) {
@@ -242,6 +289,22 @@ internal class PosterRenderer(assets: AssetManager? = null) {
     private fun drawPlate(c: Canvas, t: Template, side: Side, style: Lettering, fallback: String) {
         val area = t.plate(side)
         val color = if (side == Side.A) t.left else t.right
+        if (t.family == Family.SIGNATURE) {
+            frame(area, Frame.CUT)
+            fill(color)
+            paint.shader = LinearGradient(area.left, area.top, area.right, area.bottom,
+                mix(color, t.accent, .32f), mix(color, Color.BLACK, .54f), Shader.TileMode.CLAMP)
+            c.drawPath(path, paint)
+            paint.shader = null
+            stroke(t.accent, 8f)
+            c.drawPath(path, paint)
+            star(c, area.left + 39f, area.centerY(), 13f, t.accent)
+            star(c, area.right - 39f, area.centerY(), 13f, t.accent)
+            area.inset(58f, 4f)
+            text(c, if (style.text.isBlank()) style.copy(text = fallback) else style,
+                area, Color.WHITE, 44f, 2)
+            return
+        }
         val edge = if (t.light) color else t.accent
         val tab = when (t.family) {
             Family.EDITORIAL, Family.STUDIO -> Frame.TICKET
@@ -263,9 +326,18 @@ internal class PosterRenderer(assets: AssetManager? = null) {
     }
 
     private fun versus(c: Canvas, t: Template) {
-        val y = if (t.family == Family.EDITORIAL) 502f else 550f
+        val y = when (t.family) {
+            Family.EDITORIAL -> 502f
+            Family.SIGNATURE -> 526f
+            else -> 550f
+        }
         val accent = t.accent
         when (t.family) {
+            Family.SIGNATURE -> {
+                glow(c, 500f, y, 105f, accent, .78f)
+                diamond(c, 500f, y, 55f, 65f, accent)
+                diamond(c, 500f, y, 48f, 57f, 0xff081b4b.toInt())
+            }
             Family.STUDIO, Family.EDITORIAL -> {
                 fill(0xfffaf6ed.toInt())
                 c.drawCircle(500f, y, 54f, paint)

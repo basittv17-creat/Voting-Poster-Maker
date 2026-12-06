@@ -63,7 +63,7 @@ class PosterIntegrationTest {
             assertNotEquals(first, checksum(image))
         }
         image.recycle()
-        assertEquals(50, tested.size)
+        assertEquals(51, tested.size)
     }
 
     @Test fun reusedRendererKeepsFreshBitmapsOpaqueAfterOutlinedVersus() {
