@@ -152,11 +152,6 @@ class MainActivity : Activity() {
             addView(canvas, FrameLayout.LayoutParams(-1, -1))
         }
         root.addView(canvasContainer, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(label(getString(R.string.square_format), 12f).apply {
-            gravity = Gravity.CENTER
-            setTextColor(0xff63587a.toInt())
-        }, LinearLayout.LayoutParams(-1, dp(27)))
-
         namePanel = FrameLayout(this)
         root.addView(namePanel, LinearLayout.LayoutParams(-1, -2))
         root.addView(divider())
