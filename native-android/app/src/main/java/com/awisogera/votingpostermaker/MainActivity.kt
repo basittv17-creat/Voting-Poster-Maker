@@ -151,7 +151,7 @@ class MainActivity : Activity() {
         header.addView(PremiumBrandMark(this).apply {
             contentDescription = getString(R.string.app_name)
         }, LinearLayout.LayoutParams(dp(54), dp(54)))
-        header.addView(label(getString(R.string.app_name).replaceFirst(" ", "\\n"),
+        header.addView(label(getString(R.string.app_name).replaceFirst(" ", "\n"),
             16f, bold = true).apply {
             setTextColor(0xff17134d.toInt())
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
