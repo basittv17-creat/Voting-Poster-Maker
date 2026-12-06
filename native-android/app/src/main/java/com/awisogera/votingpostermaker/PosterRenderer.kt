@@ -75,7 +75,7 @@ internal class PosterRenderer(assets: AssetManager? = null) {
 
     private fun drawBackdrop(canvas: Canvas, template: Template, captions: Captions) {
         background(canvas, template)
-        heading(canvas, template, captions.headings[template.family.ordinal])
+        heading(canvas, template)
     }
 
     private fun background(c: Canvas, t: Template) {
@@ -177,7 +177,7 @@ internal class PosterRenderer(assets: AssetManager? = null) {
         }
     }
 
-    private fun heading(c: Canvas, t: Template, heading: String) {
+    private fun heading(c: Canvas, t: Template) {
         val ink = if (t.light) t.accent else mix(t.accent, Color.WHITE, .48f)
         if (t.family in listOf(Family.BATTLE, Family.LAUREL, Family.ROYAL)) {
             laurel(c, 500f, 220f, 337f, 143f, t.accent)
@@ -186,12 +186,10 @@ internal class PosterRenderer(assets: AssetManager? = null) {
             polygon(c, t.accent, 466f, 66f, 466f, 38f, 484f, 52f, 500f, 27f,
                 515f, 52f, 534f, 38f, 534f, 66f)
         }
-        val top = if (t.family == Family.ROYAL || t.family == Family.MEDALS) 79f else 58f
-        val title = if (t.family == Family.BATTLE && heading == "Election Battle") "Election\nBattle" else heading
         val font = if (t.family == Family.EDITORIAL || t.family == Family.ROYAL) Font.SERIF else Font.BOLD
-        text(c, Lettering(title, font = font, outline = !t.light, shadow = !t.light),
-            RectF(177f, top, 823f, 244f), ink, if (t.family == Family.BATTLE) 86f else 82f, 2)
-        line(c, 340f, 251f, 660f, 251f, alpha(t.accent, 173), 3f)
+        text(c, Lettering("Voting Poster Maker", font = font, outline = !t.light, shadow = !t.light),
+            RectF(145f, 78f, 855f, 154f), ink, 46f, 1)
+        line(c, 340f, 177f, 660f, 177f, alpha(t.accent, 190), 3f)
     }
 
     private fun drawSlot(c: Canvas, t: Template, side: Side, candidate: Candidate, photo: Bitmap?, editor: Boolean) {
