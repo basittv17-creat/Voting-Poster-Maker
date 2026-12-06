@@ -27,7 +27,7 @@ internal data class Template(
         Family.BATTLE, Family.SPLIT -> listOf(Frame.ROUND, Frame.CUT, Frame.ARCH, Frame.TICKET, Frame.OVAL)
         Family.LAUREL, Family.MEDALS -> listOf(Frame.OVAL, Frame.ARCH, Frame.ROUND, Frame.CUT, Frame.TICKET)
         Family.ROYAL, Family.CIVIC -> listOf(Frame.ARCH, Frame.CUT, Frame.TICKET, Frame.OVAL, Frame.ROUND)
-        Family.SIGNATURE -> listOf(Frame.ROUND)[edition]
+        Family.SIGNATURE -> listOf(Frame.ROUND)
         else -> Frame.entries
     }[edition]
 
