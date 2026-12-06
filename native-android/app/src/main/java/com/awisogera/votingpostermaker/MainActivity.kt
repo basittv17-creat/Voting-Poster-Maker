@@ -125,19 +125,72 @@ class MainActivity : Activity() {
             insets
         }
 
+        val headerShell = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xff102b9f.toInt(), 0xff5120cf.toInt(), 0xff8416c9.toInt())).apply {
+                cornerRadius = dp(22).toFloat()
+            }
+            elevation = dp(4).toFloat()
+        }
         val header = row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), 0, dp(7), 0)
-            addView(label(getString(R.string.app_name), 17f, bold = true),
-                LinearLayout.LayoutParams(0, -1, 1f))
-            addView(action(getString(R.string.save), primary = true) { if (ready) showExport() },
-                LinearLayout.LayoutParams(-2, dp(48)))
-            addView(action("⋮") { anchor -> showMenu(anchor) }.apply {
-                contentDescription = getString(R.string.more_options)
-                textSize = 25f
-            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            setPadding(dp(5), dp(3), dp(5), dp(3))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xffeee8ff.toInt(), Color.WHITE, 0xfffff1d4.toInt())).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0xffffd66f.toInt())
+            }
         }
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(58)))
+        header.addView(PremiumBrandMark(this).apply {
+            contentDescription = getString(R.string.app_name)
+        }, LinearLayout.LayoutParams(dp(54), dp(54)))
+        header.addView(label(getString(R.string.app_name).replaceFirst(" ", "\\n"),
+            16f, bold = true).apply {
+            setTextColor(0xff17134d.toInt())
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            maxLines = 2
+            setLineSpacing(dp(-1).toFloat(), .96f)
+            setPadding(dp(5), 0, dp(2), 0)
+        }, LinearLayout.LayoutParams(0, -1, 1f))
+        val saveButton = row().apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(9), 0, dp(11), 0)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xff8f24f5.toInt(), 0xff5b12d6.toInt(), 0xff3505a8.toInt())).apply {
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), 0xffe9d6ff.toInt())
+            }
+            elevation = dp(6).toFloat()
+            isFocusable = true
+            isClickable = true
+            contentDescription = getString(R.string.save)
+            setOnClickListener { if (ready) showExport() }
+            addView(PremiumSaveGlyph(this@MainActivity), LinearLayout.LayoutParams(dp(21), dp(21)))
+            addView(label(getString(R.string.save), 14f, bold = true).apply {
+                setTextColor(Color.WHITE)
+                setPadding(dp(5), 0, 0, 0)
+            })
+        }
+        header.addView(saveButton, LinearLayout.LayoutParams(-2, dp(48)))
+        header.addView(label("⋮", 25f, bold = true).apply {
+            gravity = Gravity.CENTER
+            setTextColor(0xff5d19c9.toInt())
+            background = GradientDrawable().apply {
+                setColor(0xfff2eaff.toInt())
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), 0xffd5b8ff.toInt())
+            }
+            isFocusable = true
+            isClickable = true
+            contentDescription = getString(R.string.more_options)
+            setOnClickListener { showMenu(this) }
+        }, LinearLayout.LayoutParams(dp(34), dp(44)).apply {
+            marginStart = dp(4)
+        })
+        headerShell.addView(header, LinearLayout.LayoutParams(-1, -1))
+        root.addView(headerShell, LinearLayout.LayoutParams(-1, dp(82)))
         root.addView(divider())
 
         canvas = PosterCanvasView(this, captions, { if (ready) update(it) },
@@ -147,7 +200,7 @@ class MainActivity : Activity() {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
         val canvasContainer = FrameLayout(this).apply {
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(12), dp(10), dp(12), dp(2))
             setBackgroundColor(0xfffbf8ff.toInt())
             addView(canvas, FrameLayout.LayoutParams(-1, -1))
         }
@@ -158,36 +211,56 @@ class MainActivity : Activity() {
 
         toolbar = row().apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(4), 0, dp(4), 0)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xffeee5ff.toInt(), Color.WHITE, 0xffffeffa.toInt())).apply {
+                cornerRadius = dp(25).toFloat()
+                setStroke(dp(1), 0xffd8c2ff.toInt())
+            }
+            elevation = dp(7).toFloat()
         }
         val titles = listOf(R.string.a_photo, R.string.b_photo, R.string.templates, R.string.background_remover, R.string.text)
         val actions: List<() -> Unit> = listOf(
             { pick(Side.A) }, { pick(Side.B) }, ::showTemplates, ::showRemover, ::showTextTools,
         )
         for ((index, title) in titles.withIndex()) {
+            if (index > 0) {
+                toolbar.addView(View(this).apply {
+                    setBackgroundColor(0xffe1d5f4.toInt())
+                }, LinearLayout.LayoutParams(dp(1), dp(55)).apply {
+                    marginStart = dp(1)
+                    marginEnd = dp(1)
+                })
+            }
             val caption = getString(title)
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                setPadding(dp(1), dp(6), dp(1), dp(3))
+                gravity = Gravity.CENTER
+                setPadding(dp(1), dp(3), dp(1), dp(2))
                 isFocusable = true
                 isClickable = true
                 isEnabled = ready
                 contentDescription = caption
-                background = ripple()
+                background = android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x30651abb),
+                    shape(0x12ffffff, 14), shape(0x30ffffff, 14))
                 setOnClickListener { if (ready) actions[index]() }
                 addView(ToolIcon(this@MainActivity, index).apply {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(dp(24), dp(24)))
-                addView(label(caption, 10f).apply {
+                }, LinearLayout.LayoutParams(dp(47), dp(47)))
+                addView(label(caption, 10f, bold = true).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
+                    setTextColor(0xff21153d.toInt())
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(-1, 0, 1f))
             }
             toolbar.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        root.addView(toolbar, LinearLayout.LayoutParams(-1, dp(70)))
+        root.addView(toolbar, LinearLayout.LayoutParams(-1, dp(108)).apply {
+            setMargins(dp(7), dp(5), dp(7), dp(5))
+        })
         setContentView(root)
         root.requestApplyInsets()
     }
