@@ -109,8 +109,13 @@ class MainActivity : Activity() {
 
     private fun buildLayout() {
         @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-            (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+        run {
+            window.statusBarColor = 0xff241078.toInt()
+            window.navigationBarColor = Color.WHITE
+            // White status icons stay readable against the new indigo-to-violet header.
+            window.decorView.systemUiVisibility =
+                if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+        }
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
