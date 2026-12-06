@@ -79,4 +79,56 @@
         <item>वोट का मुकाबला</item>
         <item>चुनावी विशेषांक</item>
     </string-array>
+    <string-array name="template_names">
+        <item>चुनावी मुकाबला</item>
+        <item>तेज़ टकराव</item>
+        <item>कड़ा चुनावी मुकाबला</item>
+        <item>तांबे का मैदान</item>
+        <item>आग और बर्फ</item>
+        <item>पन्ना सम्मान</item>
+        <item>चमेली का गौरव</item>
+        <item>जैतूनी परिषद</item>
+        <item>फ़िरोज़ी जीत</item>
+        <item>भव्य पुष्पहार</item>
+        <item>शाही ताज</item>
+        <item>जामुनी दरबार</item>
+        <item>मखमली कक्ष</item>
+        <item>नीलम महल</item>
+        <item>शाही ओनिक्स</item>
+        <item>सफ़ेद स्टूडियो</item>
+        <item>पोर्सिलेन मुकाबला</item>
+        <item>लिनेन मतपत्र</item>
+        <item>स्याही और रेत</item>
+        <item>गुलाबी क्वार्ट्ज</item>
+        <item>बँटी हुई रोशनी</item>
+        <item>सूर्य ग्रहण</item>
+        <item>रात और दिन</item>
+        <item>ऑरोरा की दरार</item>
+        <item>लाल क्षितिज</item>
+        <item>स्वर्ण पदक</item>
+        <item>रजत फ़ाइनल</item>
+        <item>कांस्य ट्रॉफी</item>
+        <item>ओपल चैंपियनशिप</item>
+        <item>प्लैटिनम सम्मान</item>
+        <item>नागरिक मतपत्र</item>
+        <item>जनता की आवाज़</item>
+        <item>नगर सभा</item>
+        <item>जनता का फ़ैसला</item>
+        <item>समुदाय का वोट</item>
+        <item>प्रिज़्म बहस</item>
+        <item>त्रिकोणीय सभा</item>
+        <item>रंगों का मुकाबला</item>
+        <item>आधी रात के आकार</item>
+        <item>रेगिस्तानी ज्यामिति</item>
+        <item>नियॉन आमने-सामने</item>
+        <item>साइबर मतपत्र</item>
+        <item>प्रकाशमान बहस</item>
+        <item>एसिड पल्स</item>
+        <item>विद्युत बैंगनी</item>
+        <item>संपादकीय वोट</item>
+        <item>मतपत्र विशेषांक</item>
+        <item>सभा पत्रिका</item>
+        <item>परिषद संस्करण</item>
+        <item>जन अभिलेख</item>
+    </string-array>
 </resources>
