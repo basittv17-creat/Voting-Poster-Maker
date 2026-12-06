@@ -79,4 +79,56 @@
         <item>ووٹ کا مقابلہ</item>
         <item>انتخابی خصوصی شمارہ</item>
     </string-array>
+    <string-array name="template_names">
+        <item>انتخابی مقابلہ</item>
+        <item>برق رفتار مقابلہ</item>
+        <item>سخت انتخابی مقابلہ</item>
+        <item>تانبے کا میدان</item>
+        <item>آگ اور برف</item>
+        <item>زمردی اعزاز</item>
+        <item>چنبیلی کا وقار</item>
+        <item>زیتونی مجلس</item>
+        <item>فیروزی فتح</item>
+        <item>اعزازی ہار</item>
+        <item>شاہی تاج</item>
+        <item>ارغوانی دربار</item>
+        <item>مخملی ایوان</item>
+        <item>نیلم کا محل</item>
+        <item>شاہی سیاہ نگینہ</item>
+        <item>سفید اسٹوڈیو</item>
+        <item>چینی مٹی کا مقابلہ</item>
+        <item>کتانی بیلٹ</item>
+        <item>سیاہی اور ریت</item>
+        <item>گلابی کوارٹز</item>
+        <item>دو حصوں کی روشنی</item>
+        <item>شمسی گرہن</item>
+        <item>رات اور دن</item>
+        <item>شفقی لہریں</item>
+        <item>سرخی مائل افق</item>
+        <item>سونے کا تمغہ</item>
+        <item>چاندی کا فائنل</item>
+        <item>کانسی کی ٹرافی</item>
+        <item>اوپل چیمپئن شپ</item>
+        <item>پلاٹینم اعزاز</item>
+        <item>عوامی بیلٹ</item>
+        <item>عوام کی آواز</item>
+        <item>بلدیاتی مجلس</item>
+        <item>فیصلہ عوام کا</item>
+        <item>برادری کا ووٹ</item>
+        <item>رنگین مباحثہ</item>
+        <item>مثلثی اسمبلی</item>
+        <item>رنگوں کا مقابلہ</item>
+        <item>نصف شب کے نقش</item>
+        <item>صحرائی جیومیٹری</item>
+        <item>نیون آمنے سامنے</item>
+        <item>سائبر بیلٹ</item>
+        <item>روشن مباحثہ</item>
+        <item>تیزابی نبض</item>
+        <item>برقی جامنی</item>
+        <item>ادارتی ووٹ</item>
+        <item>بیلٹ کا خصوصی شمارہ</item>
+        <item>اسمبلی جرنل</item>
+        <item>کونسل ایڈیشن</item>
+        <item>عوامی ریکارڈ</item>
+    </string-array>
 </resources>
