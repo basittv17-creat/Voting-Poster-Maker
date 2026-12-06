@@ -6,6 +6,6 @@ Choose a mode and a template. Selecting a slot from the toolbar or tapping an em
 
 Use **Remove Background** for a transparent subject preview, **Change Background** for a selected photo's backdrop, and **Background** on the lower toolbar for the canvas behind every layer. To edit titles or reorder objects, select them in **Layers**.
 
-Use **My Designs** to reopen an autosaved project. **Canvas** includes the ten legacy ratios and the design name. **Export** saves or shares a PNG at exactly 1030 × 961 pixels. A transparent canvas can be exported as PNG. JPEG fills transparent areas in white.
+Use **My Designs** to reopen an autosaved project. Every template in this editor uses a fixed 1030 × 961 px canvas. **Export** saves or shares a PNG at exactly 1030 × 961 pixels. A transparent canvas can be exported as PNG. JPEG fills transparent areas in white.
 
 **Copy layer** saves the current layer to the editor clipboard. **Paste layer** creates a new editable layer with its own ID. A pasted photo does not take over the A, B, or Primary slot. During cutout preview, **Show original** and **Show cutout** switch the canvas comparison without modifying the saved project.
