@@ -230,14 +230,8 @@ class MainActivity : Activity() {
             { pick(Side.A) }, { pick(Side.B) }, ::showTemplates, ::showRemover, ::showTextTools,
         )
         for ((index, title) in titles.withIndex()) {
-            if (index > 0) {
-                toolbar.addView(View(this).apply {
-                    setBackgroundColor(0xffe1d5f4.toInt())
-                }, LinearLayout.LayoutParams(dp(1), dp(55)).apply {
-                    marginStart = dp(1)
-                    marginEnd = dp(1)
-                })
-            }
+            // Keep exactly five direct toolbar children: each child is one real tool.
+            // Decorative dividers must stay inside the tiles so button indices remain stable.
             val caption = getString(title)
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
