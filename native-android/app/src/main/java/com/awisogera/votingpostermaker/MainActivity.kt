@@ -412,7 +412,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showName(side: Side, afterImport: Boolean = false, restore: Boolean = false) {
+    private fun showName(side: Side, afterImport: Boolean = false, restore: Boolean = false, focusInput: Boolean = !restore) {
         val current = state[side].name
         if (!restore) update(state.copy(activeSide = side, namePanel = side))
         val input = edit(current.text, 120, 1)
@@ -477,6 +477,20 @@ class MainActivity : Activity() {
         }
         namePanel.removeAllViews()
         namePanel.addView(panel)
+
+        // Keep live canvas updates, and bring up the keyboard as soon as a candidate
+        // name is opened from either name plate or the Text > Candidate A/B menu.
+        if (focusInput) {
+            input.requestFocus()
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            input.post {
+                if (!isFinishing && !isDestroyed && input.isAttachedToWindow) {
+                    input.requestFocus()
+                    getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                        ?.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+        }
     }
 
     private fun adjustPhotoZoom(side: Side, factor: Float) {
@@ -689,8 +703,8 @@ class MainActivity : Activity() {
                 0 -> if (state.text.size < 24) showTextEditor(TextLayer(
                     y = (.89f - (state.text.size % 5) * .075f).coerceAtLeast(.45f)))
                     else notice(R.string.text_limit)
-                1 -> showName(Side.A)
-                2 -> showName(Side.B)
+                1 -> showName(Side.A, focusInput = true)
+                2 -> showName(Side.B, focusInput = true)
                 else -> state.text.getOrNull(index - 3)?.let(::showTextEditor)
             }
         }.setNegativeButton(R.string.cancel, null).show()

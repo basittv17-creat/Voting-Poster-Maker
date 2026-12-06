@@ -14,6 +14,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.KeyEvent
+import android.view.View
+import android.widget.EditText
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,6 +52,12 @@ class PosterIntegrationTest {
             val a = template.slot(Side.A)
             val b = template.slot(Side.B)
             assertTrue(a.right < b.left && a.top >= 0 && b.right <= 1000f)
+            assertTrue("Candidate A photo slot must be tall enough: ${template.id}", a.height() >= 590f)
+            assertTrue("Candidate B photo slot must be tall enough: ${template.id}", b.height() >= 590f)
+            assertTrue("Candidate A label plate should be close to its photo: ${template.id}",
+                template.plate(Side.A).top - a.bottom <= 20f)
+            assertTrue("Candidate B label plate should be close to its photo: ${template.id}",
+                template.plate(Side.B).top - b.bottom <= 20f)
             assertTrue(template.plate(Side.B).bottom <= 1000f)
             image.eraseColor(Color.TRANSPARENT)
             renderer.draw(canvas, 256f, 239f, state, emptyMap(), captions, editor = false)
@@ -143,6 +151,34 @@ class PosterIntegrationTest {
         }
     }
 
+    @Test fun candidateNameEditorsFocusKeyboardAndUpdateEachSideLive() {
+        val activity = openEditor()
+        try {
+            eventually { toolbar(activity).getChildAt(0).isEnabled }
+            val showName = MainActivity::class.java.getDeclaredMethod(
+                "showName", Side::class.java, java.lang.Boolean.TYPE,
+                java.lang.Boolean.TYPE, java.lang.Boolean.TYPE,
+            ).apply { isAccessible = true }
+
+            for (side in Side.entries) {
+                val otherSide = if (side == Side.A) Side.B else Side.A
+                val otherText = canvas(activity).state[otherSide].name.text
+                instrumentation.runOnMainSync {
+                    showName.invoke(activity, side, false, false, true)
+                }
+                val input = findEditText(activity) ?: throw AssertionError("Candidate name input was not shown")
+                eventually { input.isAttachedToWindow && input.hasFocus() }
+                val typed = if (side == Side.A) "Candidate A live typing" else "Candidate B live typing"
+                instrumentation.runOnMainSync { input.setText(typed) }
+                eventually { canvas(activity).state[side].name.text == typed }
+                assertEquals("Typing on ${side.name} must not change the other candidate",
+                    otherText, canvas(activity).state[otherSide].name.text)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     @Test fun importsBothIndependentCandidatesAndRestoresTheSession() {
         assumeTrue(Build.VERSION.SDK_INT >= 33)
         val first = openEditor()
@@ -224,6 +260,19 @@ class PosterIntegrationTest {
     private fun canvas(activity: Activity): PosterCanvasView {
         val editor = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout
         return (editor.getChildAt(2) as ViewGroup).getChildAt(0) as PosterCanvasView
+    }
+
+    private fun findEditText(activity: Activity): EditText? {
+        fun search(view: View): EditText? {
+            if (view is EditText) return view
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) {
+                    search(view.getChildAt(index))?.let { return it }
+                }
+            }
+            return null
+        }
+        return search(activity.findViewById(android.R.id.content))
     }
 
     private fun eventually(condition: () -> Boolean) {
