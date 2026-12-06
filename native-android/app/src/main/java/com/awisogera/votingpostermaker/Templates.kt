@@ -41,15 +41,17 @@ internal data class Template(
             Family.MEDALS, Family.LAUREL -> 330f
             Family.EDITORIAL, Family.MOSAIC -> 270f
             else -> 298f
-        } + (edition / 2) * 10f
+        } + (edition / 2) * 10f - 28f
         val bottom = if (family == Family.STUDIO || family == Family.EDITORIAL) 746f else 757f
         return if (side == Side.A) RectF(margin, top, inner, bottom)
         else RectF(1000f - inner, top, 1000f - margin, bottom)
     }
 
-    fun plate(side: Side): RectF = slot(side).apply {
-        top = bottom + if (frame == Frame.OVAL) 10f else 17f
-        bottom = top + 83f
+    // Keep every candidate name plate aligned close to the poster's lower edge.
+    // The photo windows sit slightly higher to create a clear separation.
+    fun plate(side: Side): RectF {
+        val photoSlot = slot(side)
+        return RectF(photoSlot.left, 855f, photoSlot.right, 938f)
     }
 }
 
