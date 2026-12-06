@@ -414,6 +414,7 @@ class MainActivity : Activity() {
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
+        val localizedTemplateNames = resources.getStringArray(R.array.template_names)
         val adapter = object : BaseAdapter() {
             override fun getCount() = Templates.all.size
             override fun getItem(position: Int) = Templates.all[position]
@@ -427,7 +428,7 @@ class MainActivity : Activity() {
                 }
                 val item = getItem(position)
                 preview.tag = item.id
-                preview.contentDescription = item.label
+                preview.contentDescription = localizedTemplateNames.getOrNull(position) ?: item.label
                 preview.setImageBitmap(previews.get(item.id))
                 if (previews.get(item.id) == null && queuedPreviews.add(item.id)) {
                     thumbnails.execute {
