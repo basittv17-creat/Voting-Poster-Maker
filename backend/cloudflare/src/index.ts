@@ -164,6 +164,10 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
   if (existing) {
     await env.DB.prepare("UPDATE installations SET last_seen_at = ? WHERE installation_id = ?")
       .bind(nowSeconds, existing.installation_id).run();
+    const previousEvent = await env.DB.prepare(
+      "SELECT status FROM referral_events WHERE referred_installation_id = ?",
+    ).bind(existing.installation_id).first<{ status: string }>();
+    referralStatus = previousEvent?.status ?? "existing";
   } else {
     let code = "";
     for (let attempt = 0; attempt < 8; attempt++) {
