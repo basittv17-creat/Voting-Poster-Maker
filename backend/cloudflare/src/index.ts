@@ -389,14 +389,17 @@ async function attributeWebReferral(request: Request, env: Env, origin: string):
   }, 200, origin);
 }
 
-function downloadPage(request: Request): Response {
+function downloadPage(request: Request, env: Env): Response {
   const url = new URL(request.url);
   const rawCode = url.searchParams.get("ref") || "";
   const code = /^[A-Z2-9]{6,12}$/i.test(rawCode) ? rawCode.toUpperCase() : "";
   const referralLine = code
     ? `<section class="code"><p>Your referral code</p><strong>${code}</strong><p>Copy this code. After installing the app, open Referral Wallet and enter this code to credit the inviter.</p></section>`
-    : "<p>Install the app from the download button below.</p>";
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5b21b6"><title>Voting Poster Maker</title><style>body{font:16px system-ui,sans-serif;margin:0;background:#f7f3ff;color:#24163a}.wrap{max-width:520px;margin:8vh auto;padding:24px}.card{background:white;border-radius:22px;padding:28px;box-shadow:0 8px 30px #24163a12}h1{margin-top:0;color:#5420a8}.btn{display:block;text-align:center;background:#6424c6;color:white;text-decoration:none;padding:16px;border-radius:14px;font-weight:700;margin:24px 0}.code{background:#f0e8ff;border-radius:14px;padding:16px;text-align:center}.code strong{font-size:30px;letter-spacing:4px}.muted{color:#655b70;font-size:14px;line-height:1.5}</style><main class="wrap"><div class="card"><h1>Voting Poster Maker</h1><p>Create and edit voting posters on your Android phone.</p>${referralLine}<a class="btn" href="/apk/latest">Download Android APK</a><p class="muted">Android may ask you to allow installation from Chrome. Only continue if you trust this app. You can review the app's privacy policy before installing.</p><p class="muted">After installation, open the app and visit Menu → Referral Wallet. If you came through a referral link, enter the code shown above.</p><p class="muted"><a href="https://basittv17-creat.github.io/Voting-Poster-Maker/privacy-policy.html">Privacy Policy</a></p></div></main></html>`;
+    : "<p>The app download will be available here after its signed release is published.</p>";
+  const apkLine = env.APK_DOWNLOAD_URL && env.APK_DOWNLOAD_URL.startsWith("https://github.com/")
+    ? '<a class="btn" href="/apk/latest">Download Android APK</a>'
+    : '<p class="muted">The signed Android APK has not been published yet. Please check again later.</p>';
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5b21b6"><title>Voting Poster Maker</title><style>body{font:16px system-ui,sans-serif;margin:0;background:#f7f3ff;color:#24163a}.wrap{max-width:520px;margin:8vh auto;padding:24px}.card{background:white;border-radius:22px;padding:28px;box-shadow:0 8px 30px #24163a12}h1{margin-top:0;color:#5420a8}.btn{display:block;text-align:center;background:#6424c6;color:white;text-decoration:none;padding:16px;border-radius:14px;font-weight:700;margin:24px 0}.code{background:#f0e8ff;border-radius:14px;padding:16px;text-align:center}.code strong{font-size:30px;letter-spacing:4px}.muted{color:#655b70;font-size:14px;line-height:1.5}</style><main class="wrap"><div class="card"><h1>Voting Poster Maker</h1><p>Create and edit voting posters on your Android phone.</p>${referralLine}${apkLine}<p class="muted">Android may ask you to allow installation from Chrome. Only continue if you trust this app. You can review the app's privacy policy before installing.</p><p class="muted">After installation, open the app and visit Menu → Referral Wallet. If you came through a referral link, enter the code shown above.</p><p class="muted"><a href="https://basittv17-creat.github.io/Voting-Poster-Maker/privacy-policy.html">Privacy Policy</a></p></div></main></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
 
@@ -443,7 +446,7 @@ export default {
 
     const url = new URL(request.url);
     try {
-      if (url.pathname === "/download" && request.method === "GET") return downloadPage(request);
+      if (url.pathname === "/download" && request.method === "GET") return downloadPage(request, env);
       if (url.pathname === "/apk/latest" && (request.method === "GET" || request.method === "HEAD")) return downloadApk(request, env);
       if (url.pathname === "/v1/attribute" && request.method === "POST") return attributeWebReferral(request, env, configuredOrigin);
       if (url.pathname === "/health" && request.method === "GET") {
