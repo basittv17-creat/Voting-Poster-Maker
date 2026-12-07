@@ -271,13 +271,14 @@ class PosterIntegrationTest {
             while (!clicked && SystemClock.uptimeMillis() < end) {
                 val roots = instrumentation.uiAutomation.windows.mapNotNull { it.root } +
                     listOfNotNull(instrumentation.uiAutomation.rootInActiveWindow)
-                val node = roots.asSequence().flatMap { it.findAccessibilityNodeInfosByText(skip).orEmpty().asSequence() }
-                    .firstOrNull { it.text?.toString() == skip }
+                val nodes = roots.flatMap { root ->
+                    root.findAccessibilityNodeInfosByViewId("android:id/button2").orEmpty()
+                }
+                val node = nodes.firstOrNull { it.text?.toString() == skip }
                 if (node != null) {
                     clicked = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-                    // Some emulator/API combinations expose AlertDialog buttons in the
-                    // accessibility tree but do not dispatch ACTION_CLICK for them.
-                    // Fall back to a real touch at the button's visible screen bounds.
+                    // AlertDialog's negative button has a stable framework view ID. On
+                    // emulators that expose it but reject ACTION_CLICK, tap its real bounds.
                     if (!clicked) {
                         val bounds = android.graphics.Rect()
                         node.getBoundsInScreen(bounds)
@@ -304,7 +305,7 @@ class PosterIntegrationTest {
                 }
                 if (!clicked) SystemClock.sleep(80)
             }
-            assertTrue("Tutorial skip button should be clickable", clicked)
+            assertTrue("Tutorial welcome dialog Skip button should be present and clickable", clicked)
             eventually { prefs.getBoolean("completed", false) }
         } finally {
             prefs.edit().putBoolean("completed", true).apply()
