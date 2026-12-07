@@ -82,7 +82,7 @@ function attributionIsPlausible(body: RegisterBody, nowSeconds: number): boolean
 }
 
 function referralUrl(env: Env, code: string): string | null {
-  if (!env.GALAXY_STORE_URL) return null;
+  if (!env.GALAXY_STORE_URL || env.GALAXY_STORE_URL.includes("REPLACE_WITH")) return null;
   try {
     const url = new URL(env.GALAXY_STORE_URL);
     if (url.protocol !== "https:") return null;
