@@ -134,4 +134,24 @@
         <item>کونسل ایڈیشن</item>
         <item>عوامی ریکارڈ</item>
     </string-array>
+
+    <string name="tutorial_menu">استعمال کا طریقہ</string>
+    <string name="tutorial_welcome_title">ووٹنگ پوسٹر میکر میں خوش آمدید!</string>
+    <string name="tutorial_welcome_message">آئیے مل کر اپنا پہلا ووٹنگ پوسٹر بناتے ہیں۔ نمایاں کیے گئے بٹن دبائیں۔ آپ کسی بھی وقت یہ رہنمائی چھوڑ سکتے ہیں یا بعد میں مینیو سے دوبارہ دیکھ سکتے ہیں۔</string>
+    <string name="tutorial_next">اگلا مرحلہ</string>
+    <string name="tutorial_skip">رہنمائی چھوڑ دیں</string>
+    <string name="tutorial_a_photo_hint">مرحلہ 2 از 8: A Photo دبائیں اور گیلری سے امیدوار A کی تصویر منتخب کریں۔</string>
+    <string name="tutorial_choose_a_photo_hint">امیدوار A کی ایک تصویر منتخب کریں۔ تصویر شامل ہونے کے بعد نام لکھنے کی جگہ خود کھل جائے گی۔</string>
+    <string name="tutorial_name_a_hint">مرحلہ 3 از 8: امیدوار A کا نام لکھیں۔ پوسٹر ساتھ ساتھ اپ ڈیٹ ہوگا، پھر Done دبائیں۔</string>
+    <string name="tutorial_b_photo_hint">مرحلہ 4 از 8: B Photo دبائیں اور دوسرے امیدوار کی تصویر منتخب کریں۔</string>
+    <string name="tutorial_choose_b_photo_hint">امیدوار B کی ایک تصویر منتخب کریں۔ تصویر شامل ہونے کے بعد نام لکھنے کی جگہ خود کھل جائے گی۔</string>
+    <string name="tutorial_name_b_hint">مرحلہ 5 از 8: امیدوار B کا نام لکھیں۔ پوسٹر ساتھ ساتھ اپ ڈیٹ ہوگا، پھر Done دبائیں۔</string>
+    <string name="tutorial_templates_hint">مرحلہ 6 از 8: پوسٹر کے ڈیزائن دیکھنے کے لیے Templates دبائیں۔</string>
+    <string name="tutorial_select_template_hint">ٹیمپلیٹس میں اوپر نیچے اسکرول کریں اور اپنی پسند کا ڈیزائن منتخب کریں۔ پوسٹر فوراً اپ ڈیٹ ہو جائے گا۔</string>
+    <string name="tutorial_templates_title">مرحلہ 6 از 8 — ٹیمپلیٹ منتخب کریں</string>
+    <string name="tutorial_text_hint">مرحلہ 7 از 8: سرخی، اضافی پیغام یا امیدوار کا نام شامل کرنے کے لیے Text دبائیں۔</string>
+    <string name="tutorial_text_options_hint">اس فہرست میں Add Text، Candidate A یا Candidate B منتخب کریں۔</string>
+    <string name="tutorial_text_options_title">مرحلہ 7 از 8 — کیا شامل کرنا ہے؟</string>
+    <string name="tutorial_save_hint">مرحلہ 8 از 8: Save دبائیں اور ڈیزائن مکمل کرنے کے لیے Save Poster منتخب کریں۔</string>
+
 </resources>

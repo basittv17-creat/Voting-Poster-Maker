@@ -52,7 +52,14 @@ class MainActivity : Activity() {
     private lateinit var captions: Captions
     private lateinit var namePanel: FrameLayout
     private lateinit var toolbar: LinearLayout
+    private lateinit var saveButton: View
     private lateinit var state: EditorState
+    private var tutorialStep = TUTORIAL_NONE
+    private var tutorialBannerVisible = false
+    private var tutorialTargetView: View? = null
+    private var tutorialTargetForeground: android.graphics.drawable.Drawable? = null
+    private var tutorialTargetElevation = 0f
+    private val tutorialPrefs by lazy { getSharedPreferences("first-run-tutorial", MODE_PRIVATE) }
     private val main = Handler(Looper.getMainLooper())
     private val previewPhotos = mutableMapOf<String, Bitmap>()
     private val previews = android.util.LruCache<String, Bitmap>(28)
@@ -103,6 +110,10 @@ class MainActivity : Activity() {
                 for (index in 0 until toolbar.childCount) toolbar.getChildAt(index).isEnabled = true
                 update(loaded, persist = false)
                 loaded.namePanel?.let { showName(it, restore = true) }
+                if (!tutorialPrefs.getBoolean("completed", false) &&
+                    loaded.a.original == null && loaded.b.original == null) {
+                    main.post { if (!isFinishing && !isDestroyed) showTutorialWelcome() }
+                }
             }
         }
     }
@@ -159,7 +170,7 @@ class MainActivity : Activity() {
             setLineSpacing(dp(-1).toFloat(), .96f)
             setPadding(dp(5), 0, dp(2), 0)
         }, LinearLayout.LayoutParams(0, -1, 1f))
-        val saveButton = row().apply {
+        saveButton = row().apply {
             gravity = Gravity.CENTER
             setPadding(dp(9), 0, dp(11), 0)
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -171,7 +182,12 @@ class MainActivity : Activity() {
             isFocusable = true
             isClickable = true
             contentDescription = getString(R.string.save)
-            setOnClickListener { if (ready) showExport() }
+            setOnClickListener {
+                if (ready) {
+                    if (tutorialStep == TUTORIAL_SAVE) completeTutorial()
+                    showExport()
+                }
+            }
             addView(PremiumSaveGlyph(this@MainActivity), LinearLayout.LayoutParams(dp(21), dp(21)))
             addView(label(getString(R.string.save), 14f, bold = true).apply {
                 setTextColor(Color.WHITE)
@@ -302,14 +318,127 @@ class MainActivity : Activity() {
             runCatching { files.load(key, 900) }.getOrNull()?.let { key to it }
         }.toMap()
 
+    private fun showTutorialWelcome(replay: Boolean = false) {
+        clearTutorialVisuals()
+        if (replay) tutorialPrefs.edit().putBoolean("completed", false).apply()
+        tutorialStep = TUTORIAL_NONE
+        AlertDialog.Builder(this)
+            .setTitle(R.string.tutorial_welcome_title)
+            .setMessage(R.string.tutorial_welcome_message)
+            .setPositiveButton(R.string.tutorial_next) { _, _ -> showTutorialStep(TUTORIAL_A_PHOTO) }
+            .setNegativeButton(R.string.tutorial_skip) { _, _ -> completeTutorial() }
+            .show()
+    }
+
+    private fun showTutorialStep(step: Int) {
+        tutorialStep = step
+        tutorialPrefs.edit().putInt("step", step).apply()
+        clearTutorialHighlight()
+        canvas.tutorialHighlightSide = null
+        when (step) {
+            TUTORIAL_A_PHOTO -> showTutorialHint(R.string.tutorial_a_photo_hint, toolbar.getChildAt(0))
+            TUTORIAL_WAIT_A_PHOTO -> showTutorialHint(R.string.tutorial_choose_a_photo_hint, null)
+            TUTORIAL_A_NAME -> {
+                clearTutorialBanner()
+                canvas.tutorialHighlightSide = Side.A
+                canvas.invalidate()
+            }
+            TUTORIAL_B_PHOTO -> showTutorialHint(R.string.tutorial_b_photo_hint, toolbar.getChildAt(1))
+            TUTORIAL_WAIT_B_PHOTO -> showTutorialHint(R.string.tutorial_choose_b_photo_hint, null)
+            TUTORIAL_B_NAME -> {
+                clearTutorialBanner()
+                canvas.tutorialHighlightSide = Side.B
+                canvas.invalidate()
+            }
+            TUTORIAL_TEMPLATES -> showTutorialHint(R.string.tutorial_templates_hint, toolbar.getChildAt(2))
+            TUTORIAL_SELECT_TEMPLATE -> showTutorialHint(R.string.tutorial_select_template_hint, null)
+            TUTORIAL_TEXT -> showTutorialHint(R.string.tutorial_text_hint, toolbar.getChildAt(4))
+            TUTORIAL_TEXT_OPTIONS -> showTutorialHint(R.string.tutorial_text_options_hint, null)
+            TUTORIAL_SAVE -> showTutorialHint(R.string.tutorial_save_hint, saveButton)
+        }
+    }
+
+    private fun showTutorialHint(message: Int, target: View?) {
+        clearTutorialBanner()
+        clearTutorialHighlight()
+        canvas.tutorialHighlightSide = null
+        canvas.invalidate()
+        if (target != null) {
+            tutorialTargetView = target
+            tutorialTargetForeground = target.foreground
+            tutorialTargetElevation = target.elevation
+            target.foreground = GradientDrawable().apply {
+                setColor(0x00ffffff)
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(3), 0xffffc83d.toInt())
+            }
+            target.elevation = dp(11).toFloat()
+            target.invalidate()
+        }
+
+        val banner = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(7), dp(7), dp(7))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xfffff5d7.toInt(), 0xfff4eaff.toInt())).apply {
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), 0xffffc83d.toInt())
+            }
+            addView(label("👆  " + getString(message), 12f, bold = true).apply {
+                setTextColor(0xff2b1b50.toInt())
+                maxLines = 3
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(action(getString(R.string.tutorial_skip), primary = false) {
+                completeTutorial()
+            })
+        }
+        namePanel.removeAllViews()
+        namePanel.addView(banner, FrameLayout.LayoutParams(-1, -2))
+        tutorialBannerVisible = true
+    }
+
+    private fun clearTutorialHighlight() {
+        tutorialTargetView?.let { target ->
+            target.foreground = tutorialTargetForeground
+            target.elevation = tutorialTargetElevation
+            target.invalidate()
+        }
+        tutorialTargetView = null
+        tutorialTargetForeground = null
+    }
+
+    private fun clearTutorialBanner() {
+        if (tutorialBannerVisible) {
+            namePanel.removeAllViews()
+            tutorialBannerVisible = false
+        }
+    }
+
+    private fun clearTutorialVisuals() {
+        clearTutorialHighlight()
+        clearTutorialBanner()
+        if (::canvas.isInitialized) {
+            canvas.tutorialHighlightSide = null
+            canvas.invalidate()
+        }
+    }
+
+    private fun completeTutorial() {
+        tutorialPrefs.edit().putBoolean("completed", true).remove("step").apply()
+        tutorialStep = TUTORIAL_NONE
+        clearTutorialVisuals()
+    }
+
     private fun showMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
             menu.add(0, 1, 0, R.string.share_app)
             menu.add(0, 2, 1, R.string.language)
+            menu.add(0, 3, 2, R.string.tutorial_menu)
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     1 -> shareApp()
                     2 -> chooseLanguage()
+                    3 -> showTutorialWelcome(replay = true)
                 }
                 true
             }
@@ -341,6 +470,10 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     private fun pick(side: Side) {
         if (exportActive || pendingNameSide != null) return
+        when {
+            tutorialStep == TUTORIAL_A_PHOTO && side == Side.A -> showTutorialStep(TUTORIAL_WAIT_A_PHOTO)
+            tutorialStep == TUTORIAL_B_PHOTO && side == Side.B -> showTutorialStep(TUTORIAL_WAIT_B_PHOTO)
+        }
         val fallback = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
@@ -381,7 +514,12 @@ class MainActivity : Activity() {
             PICK_B -> Side.B
             else -> return
         }
-        if (resultCode == RESULT_OK && uri != null) importPhoto(side, uri)
+        if (resultCode == RESULT_OK && uri != null) {
+            importPhoto(side, uri)
+        } else {
+            if (tutorialStep == TUTORIAL_WAIT_A_PHOTO && side == Side.A) showTutorialStep(TUTORIAL_A_PHOTO)
+            if (tutorialStep == TUTORIAL_WAIT_B_PHOTO && side == Side.B) showTutorialStep(TUTORIAL_B_PHOTO)
+        }
     }
 
     private fun importPhoto(side: Side, uri: Uri) {
@@ -406,8 +544,14 @@ class MainActivity : Activity() {
                     previewPhotos[imported] = bitmap
                     update(state.update(side, Candidate(original = imported, name = previous.name)).copy(namePanel = side))
                     flush(listOf(previous.original, previous.cutout))
+                    if (side == Side.A && tutorialStep == TUTORIAL_WAIT_A_PHOTO) showTutorialStep(TUTORIAL_A_NAME)
+                    if (side == Side.B && tutorialStep == TUTORIAL_WAIT_B_PHOTO) showTutorialStep(TUTORIAL_B_NAME)
                     showName(side, afterImport = true)
-                }.onFailure { notice(R.string.photo_failed) }
+                }.onFailure {
+                    if (side == Side.A && tutorialStep == TUTORIAL_WAIT_A_PHOTO) showTutorialStep(TUTORIAL_A_PHOTO)
+                    if (side == Side.B && tutorialStep == TUTORIAL_WAIT_B_PHOTO) showTutorialStep(TUTORIAL_B_PHOTO)
+                    notice(R.string.photo_failed)
+                }
             }
         }
     }
@@ -427,6 +571,19 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(3), dp(13), dp(6))
+            if ((tutorialStep == TUTORIAL_A_NAME && side == Side.A) ||
+                (tutorialStep == TUTORIAL_B_NAME && side == Side.B)) {
+                addView(label(getString(if (side == Side.A) R.string.tutorial_name_a_hint else R.string.tutorial_name_b_hint),
+                    12f, bold = true).apply {
+                    setTextColor(0xff5d19c9.toInt())
+                    setPadding(dp(3), dp(2), dp(3), dp(4))
+                })
+            } else if (tutorialStep == TUTORIAL_SAVE) {
+                addView(label(getString(R.string.tutorial_save_hint), 12f, bold = true).apply {
+                    setTextColor(0xff5d19c9.toInt())
+                    setPadding(dp(3), dp(2), dp(3), dp(4))
+                })
+            }
             val header = row()
             header.addView(label(getString(R.string.enter_name, side.name), 15f, bold = true),
                 LinearLayout.LayoutParams(0, dp(37), 1f))
@@ -464,13 +621,20 @@ class MainActivity : Activity() {
                     update(state.update(side, state[side].copy(x = 0f, y = 0f, zoom = 1f)))
                 })
                 addView(action(getString(R.string.done), primary = true) {
+                    val guidedNext = when {
+                        tutorialStep == TUTORIAL_A_NAME && side == Side.A -> TUTORIAL_B_PHOTO
+                        tutorialStep == TUTORIAL_B_NAME && side == Side.B -> TUTORIAL_TEMPLATES
+                        else -> TUTORIAL_NONE
+                    }
+                    val guidedName = guidedNext != TUTORIAL_NONE
                     val next = state[side].copy(name = state[side].name.copy(text = input.text.toString()))
                     update(state.update(side, next))
                     closeName()
                     if (afterImport && state.autoRemove) remove(side)
-                    else if (afterImport) AlertDialog.Builder(this@MainActivity).setTitle(R.string.background_remover)
+                    else if (afterImport && !guidedName) AlertDialog.Builder(this@MainActivity).setTitle(R.string.background_remover)
                         .setMessage(R.string.remove_prompt).setPositiveButton(R.string.remove) { _, _ -> remove(side) }
                         .setNegativeButton(R.string.skip, null).show()
+                    if (guidedName) showTutorialStep(guidedNext)
                 })
             }
             addView(actions)
@@ -514,6 +678,8 @@ class MainActivity : Activity() {
     }
 
     private fun showTemplates() {
+        if (tutorialStep == TUTORIAL_TEMPLATES) showTutorialStep(TUTORIAL_SELECT_TEMPLATE)
+        val guidedSelection = tutorialStep == TUTORIAL_SELECT_TEMPLATE
         val gallery = GridView(this).apply {
             numColumns = 2
             verticalSpacing = dp(10)
@@ -572,12 +738,15 @@ class MainActivity : Activity() {
             }
         }
         gallery.adapter = adapter
-        val dialog = AlertDialog.Builder(this).setTitle(R.string.templates).setView(gallery)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (guidedSelection) R.string.tutorial_templates_title else R.string.templates)
+            .setView(gallery)
             .setNegativeButton(R.string.cancel, null).create()
         gallery.setOnItemClickListener { _, _, position, _ ->
             update(state.copy(template = Templates.all[position].id))
             flush()
             dialog.dismiss()
+            if (guidedSelection) showTutorialStep(TUTORIAL_TEXT)
         }
         dialog.show()
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * .78).toInt())
@@ -696,18 +865,23 @@ class MainActivity : Activity() {
     }
 
     private fun showTextTools() {
+        if (tutorialStep == TUTORIAL_TEXT) showTutorialStep(TUTORIAL_TEXT_OPTIONS)
+        val guidedText = tutorialStep == TUTORIAL_TEXT_OPTIONS
         val items = listOf(getString(R.string.add_text), captions.a, captions.b) +
             state.text.map { it.style.text.replace('\n', ' ').take(44) }
-        AlertDialog.Builder(this).setTitle(R.string.text).setItems(items.toTypedArray()) { _, index ->
-            when (index) {
-                0 -> if (state.text.size < 24) showTextEditor(TextLayer(
-                    y = (.89f - (state.text.size % 5) * .075f).coerceAtLeast(.45f)))
-                    else notice(R.string.text_limit)
-                1 -> showName(Side.A, focusInput = true)
-                2 -> showName(Side.B, focusInput = true)
-                else -> state.text.getOrNull(index - 3)?.let(::showTextEditor)
-            }
-        }.setNegativeButton(R.string.cancel, null).show()
+        AlertDialog.Builder(this)
+            .setTitle(if (guidedText) R.string.tutorial_text_options_title else R.string.text)
+            .setItems(items.toTypedArray()) { _, index ->
+                if (guidedText) showTutorialStep(TUTORIAL_SAVE)
+                when (index) {
+                    0 -> if (state.text.size < 24) showTextEditor(TextLayer(
+                        y = (.89f - (state.text.size % 5) * .075f).coerceAtLeast(.45f)))
+                        else notice(R.string.text_limit)
+                    1 -> showName(Side.A, focusInput = true)
+                    2 -> showName(Side.B, focusInput = true)
+                    else -> state.text.getOrNull(index - 3)?.let(::showTextEditor)
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun showTextEditor(layer: TextLayer) {
@@ -979,6 +1153,18 @@ class MainActivity : Activity() {
     private class NothingDetected : Exception()
 
     companion object {
+        private const val TUTORIAL_NONE = 0
+        private const val TUTORIAL_A_PHOTO = 1
+        private const val TUTORIAL_WAIT_A_PHOTO = 2
+        private const val TUTORIAL_A_NAME = 3
+        private const val TUTORIAL_B_PHOTO = 4
+        private const val TUTORIAL_WAIT_B_PHOTO = 5
+        private const val TUTORIAL_B_NAME = 6
+        private const val TUTORIAL_TEMPLATES = 7
+        private const val TUTORIAL_SELECT_TEMPLATE = 8
+        private const val TUTORIAL_TEXT = 9
+        private const val TUTORIAL_TEXT_OPTIONS = 10
+        private const val TUTORIAL_SAVE = 11
         private const val PICK_A = 100
         private const val PICK_B = 101
         private const val SAVE_DOCUMENT = 102

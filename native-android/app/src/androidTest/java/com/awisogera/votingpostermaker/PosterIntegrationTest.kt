@@ -249,8 +249,40 @@ class PosterIntegrationTest {
         throw AssertionError("Expected dialog text: $label")
     }
 
-    private fun openEditor() = instrumentation.startActivitySync(
+    @Test fun firstInstallShowsWelcomeAndSkipRemembersChoice() {
+        val prefs = context.getSharedPreferences("first-run-tutorial", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val activity = startEditorWithoutSkippingTutorial()
+        try {
+            val welcome = activity.getString(R.string.tutorial_welcome_title)
+            awaitDialogText(welcome)
+            val skip = activity.getString(R.string.tutorial_skip)
+            val end = SystemClock.uptimeMillis() + 8000L
+            var clicked = false
+            while (!clicked && SystemClock.uptimeMillis() < end) {
+                val roots = instrumentation.uiAutomation.windows.mapNotNull { it.root } +
+                    listOfNotNull(instrumentation.uiAutomation.rootInActiveWindow)
+                val node = roots.asSequence().flatMap { it.findAccessibilityNodeInfosByText(skip).orEmpty().asSequence() }
+                    .firstOrNull { it.text?.toString() == skip }
+                if (node != null) clicked = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                if (!clicked) SystemClock.sleep(80)
+            }
+            assertTrue("Tutorial skip button should be clickable", clicked)
+            eventually { prefs.getBoolean("completed", false) }
+        } finally {
+            prefs.edit().putBoolean("completed", true).apply()
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    private fun startEditorWithoutSkippingTutorial() = instrumentation.startActivitySync(
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    private fun openEditor(): MainActivity {
+        context.getSharedPreferences("first-run-tutorial", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("completed", true).commit()
+        return startEditorWithoutSkippingTutorial()
+    }
 
     private fun toolbar(activity: Activity): LinearLayout {
         val editor = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout

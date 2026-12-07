@@ -134,4 +134,24 @@
         <item>Council Edition</item>
         <item>Public Record</item>
     </string-array>
+
+    <string name="tutorial_menu">How to use</string>
+    <string name="tutorial_welcome_title">Welcome to Voting Poster Maker!</string>
+    <string name="tutorial_welcome_message">Let us create your first voting poster together. Follow the highlighted buttons. You can skip this guide at any time or replay it later from the menu.</string>
+    <string name="tutorial_next">Next</string>
+    <string name="tutorial_skip">Skip guide</string>
+    <string name="tutorial_a_photo_hint">Step 2 of 8: Tap A Photo, then choose Candidate A's picture from your gallery.</string>
+    <string name="tutorial_choose_a_photo_hint">Choose one picture for Candidate A. When it is added, the name field will open automatically.</string>
+    <string name="tutorial_name_a_hint">Step 3 of 8: Type Candidate A's name. Your poster updates as you type, then tap Done.</string>
+    <string name="tutorial_b_photo_hint">Step 4 of 8: Tap B Photo and choose the second candidate's picture.</string>
+    <string name="tutorial_choose_b_photo_hint">Choose one picture for Candidate B. When it is added, the name field will open automatically.</string>
+    <string name="tutorial_name_b_hint">Step 5 of 8: Type Candidate B's name. Your poster updates as you type, then tap Done.</string>
+    <string name="tutorial_templates_hint">Step 6 of 8: Tap Templates to browse the poster designs.</string>
+    <string name="tutorial_select_template_hint">Scroll through the templates and tap the design you like. Your poster will update immediately.</string>
+    <string name="tutorial_templates_title">Step 6 of 8 — Choose a template</string>
+    <string name="tutorial_text_hint">Step 7 of 8: Tap Text to add a heading, extra message, or candidate name.</string>
+    <string name="tutorial_text_options_hint">Choose Add Text, Candidate A, or Candidate B from this list.</string>
+    <string name="tutorial_text_options_title">Step 7 of 8 — Choose what to add</string>
+    <string name="tutorial_save_hint">Step 8 of 8: Tap Save, then choose Save Poster to finish your design.</string>
+
 </resources>

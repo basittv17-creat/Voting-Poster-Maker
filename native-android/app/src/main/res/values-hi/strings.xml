@@ -134,4 +134,24 @@
         <item>परिषद संस्करण</item>
         <item>जन अभिलेख</item>
     </string-array>
+
+    <string name="tutorial_menu">इस्तेमाल का तरीका</string>
+    <string name="tutorial_welcome_title">Voting Poster Maker में आपका स्वागत है!</string>
+    <string name="tutorial_welcome_message">आइए मिलकर आपका पहला वोटिंग पोस्टर बनाते हैं। हाइलाइट किए गए बटन दबाएँ। आप कभी भी यह गाइड छोड़ सकते हैं या बाद में मेन्यू से फिर देख सकते हैं।</string>
+    <string name="tutorial_next">आगे बढ़ें</string>
+    <string name="tutorial_skip">गाइड छोड़ें</string>
+    <string name="tutorial_a_photo_hint">चरण 2/8: A Photo दबाएँ और गैलरी से उम्मीदवार A की तस्वीर चुनें।</string>
+    <string name="tutorial_choose_a_photo_hint">उम्मीदवार A की एक तस्वीर चुनें। तस्वीर जुड़ने के बाद नाम लिखने की जगह अपने आप खुलेगी।</string>
+    <string name="tutorial_name_a_hint">चरण 3/8: उम्मीदवार A का नाम लिखें। पोस्टर साथ-साथ अपडेट होगा, फिर Done दबाएँ।</string>
+    <string name="tutorial_b_photo_hint">चरण 4/8: B Photo दबाएँ और दूसरे उम्मीदवार की तस्वीर चुनें।</string>
+    <string name="tutorial_choose_b_photo_hint">उम्मीदवार B की एक तस्वीर चुनें। तस्वीर जुड़ने के बाद नाम लिखने की जगह अपने आप खुलेगी।</string>
+    <string name="tutorial_name_b_hint">चरण 5/8: उम्मीदवार B का नाम लिखें। पोस्टर साथ-साथ अपडेट होगा, फिर Done दबाएँ।</string>
+    <string name="tutorial_templates_hint">चरण 6/8: पोस्टर डिज़ाइन देखने के लिए Templates दबाएँ।</string>
+    <string name="tutorial_select_template_hint">टेम्पलेट में ऊपर-नीचे स्क्रॉल करें और पसंद का डिज़ाइन चुनें। पोस्टर तुरंत अपडेट होगा।</string>
+    <string name="tutorial_templates_title">चरण 6/8 — टेम्पलेट चुनें</string>
+    <string name="tutorial_text_hint">चरण 7/8: शीर्षक, अतिरिक्त संदेश या उम्मीदवार का नाम जोड़ने के लिए Text दबाएँ।</string>
+    <string name="tutorial_text_options_hint">इस सूची से Add Text, Candidate A या Candidate B चुनें।</string>
+    <string name="tutorial_text_options_title">चरण 7/8 — क्या जोड़ना है?</string>
+    <string name="tutorial_save_hint">चरण 8/8: Save दबाएँ, फिर डिज़ाइन पूरा करने के लिए Save Poster चुनें।</string>
+
 </resources>

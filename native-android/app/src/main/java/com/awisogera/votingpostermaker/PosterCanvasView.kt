@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -23,6 +25,12 @@ internal class PosterCanvasView(
     private var backdropKey: Triple<String, Int, Int>? = null
     var state = EditorState()
     var photos: Map<String, Bitmap> = emptyMap()
+    var tutorialHighlightSide: Side? = null
+    private val tutorialHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = 0xffffc83d.toInt()
+        strokeWidth = 10f
+    }
     private var side: Side? = null
     private var layerId: String? = null
     private var lastX = 0f
@@ -116,6 +124,16 @@ internal class PosterCanvasView(
             backdropKey = key
         }
         renderer.draw(canvas, artWidth, artHeight, state, photos, captions, editor = true, backdrop = backdrop)
+        tutorialHighlightSide?.let { side ->
+            val hintSave = canvas.save()
+            canvas.scale(artWidth / PosterDimensions.ART_UNITS, artHeight / PosterDimensions.ART_UNITS)
+            val plate = Templates[state.template].plate(side)
+            val outline = RectF(plate.left - 9f, plate.top - 8f, plate.right + 9f, plate.bottom + 8f)
+            tutorialHighlightPaint.setShadowLayer(13f, 0f, 0f, 0xffffb72b.toInt())
+            canvas.drawRoundRect(outline, 24f, 24f, tutorialHighlightPaint)
+            tutorialHighlightPaint.clearShadowLayer()
+            canvas.restoreToCount(hintSave)
+        }
         canvas.restoreToCount(save)
     }
 
