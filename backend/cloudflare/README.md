@@ -1,84 +1,59 @@
-# Voting Poster Maker — Referral API (Cloudflare)
+# Voting Poster Maker — Cloudflare APK Distribution and Referral Backend
 
-This is the small server-side part of the Samsung referral edition. The Android
-client has no email/password login and does not include Firebase or an analytics
-SDK. It uses a random app installation ID plus a SHA-256 pseudonymous device key.
-The Worker is the only authority that writes wallet balances.
+The existing Cloudflare Worker + D1 referral backend now also serves a small APK download page and a release APK stored in a **private R2 bucket**. The Worker streams the APK; the R2 bucket itself does not need public access.
 
-## Why Cloudflare here
+## How website referrals work
 
-The API is deliberately isolated behind HTTPS. Cloudflare Workers + D1 is the
-selected low-cost starter backend; no Cloudflare credentials, database ID or
-Samsung app listing ID are committed to Git. Firebase is not required by this
-implementation. Adding Firebase later would be a separate backend migration,
-not just an account sign-in.
+1. Each installation receives its own referral code.
+2. Its share link is `https://YOUR-WORKER/download?ref=CODE`.
+3. The landing page shows the inviter's referral code and a Download APK link.
+4. The new user copies that code, installs the APK, opens **Menu → Referral Wallet**, and enters the code.
+5. The Worker validates both installation identities, prevents self-referrals and repeat rewards, then credits the inviter's wallet in D1.
 
-## Create the free development backend
+**Important limitation:** Android does not automatically pass arbitrary Chrome website query parameters into an APK installed later. This first-party website flow therefore asks the new user to enter the displayed referral code manually. A download or click alone never earns coins. The app's anonymous device key is pseudonymous, not an unforgeable hardware identity; this is not perfect fraud prevention.
 
-1. Create a Cloudflare account at https://dash.cloudflare.com/.
-2. Install Wrangler locally: `npm install --save-dev wrangler`.
-3. From this folder, create the D1 database: `npx wrangler d1 create voting-poster-referrals`.
-4. Copy the returned database ID into `wrangler.toml` (replace the placeholder).
-5. Apply the schema: `npx wrangler d1 execute voting-poster-referrals --file=./schema.sql`.
-6. After the app is registered in Seller Portal, replace `GALAXY_STORE_URL` with
-   the exact Galaxy Store app-detail URL.
-7. Deploy: `npx wrangler deploy`. Record the Worker HTTPS URL.
-8. Configure Gradle property `referralApiBaseUrl` to that URL when building the
-   Samsung flavor. Keep the value empty in builds before the service is ready.
+## Cloudflare setup
 
-## Android build properties
+1. Open https://dash.cloudflare.com/ and select the account that owns this Worker.
+2. From `backend/cloudflare`, create the D1 database if it does not already exist:
+   `npx wrangler d1 create voting-poster-referrals`.
+3. Put the returned database ID in `wrangler.toml` (replace `REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID`). Do not commit credentials or API tokens.
+4. Apply the existing schema:
+   `npx wrangler d1 execute voting-poster-referrals --file=./schema.sql --remote`.
+5. Create the R2 bucket:
+   `npx wrangler r2 bucket create voting-poster-apks`.
+6. Build a **signed** web APK with the configured release signing key. Do not distribute the unsigned CI artifact. The web edition uses package ID `com.awisogera.votingpostermaker.web`, separate from the Play Store package.
+7. Upload the signed APK:
+   `npx wrangler r2 object put voting-poster-apks/voting-poster-maker-latest.apk --file=PATH_TO_SIGNED_APK --content-type=application/vnd.android.package-archive --remote`.
+8. Deploy the Worker:
+   `npx wrangler deploy`.
+9. Set the Gradle property `referralApiBaseUrl` to the deployed Worker HTTPS URL when building the web flavor. The app must be built against the same production API URL that serves the download page.
 
-The Samsung variant reads two Gradle properties:
+The R2 binding in `wrangler.toml` is `APK_BUCKET`; the object key defaults to `voting-poster-maker-latest.apk`. Keep the bucket private. The Worker is the only public download path.
 
-- `referralApiBaseUrl`: HTTPS Worker base URL, for example
-  `https://voting-poster-referrals.<your-subdomain>.workers.dev`.
-- `galaxyStoreAppUrl`: optional public Galaxy Store detail URL used in poster
-  attribution text. The actual referral share URL is produced by the Worker.
+## Worker routes
 
-Set these in a local, untracked `native-android/gradle.properties` or as
-repository Actions variables. Do not store API secrets in the Android app. The
-Worker currently has no private API key.
+- `GET /health` — service health.
+- `GET /download?ref=CODE` — referral landing page with manual code instructions.
+- `GET /apk/latest` — stream the APK stored in R2.
+- `POST /v1/register` — create or retrieve an anonymous wallet.
+- `POST /v1/attribute` — apply a manually entered website referral code once per referred installation.
+- `GET /v1/wallet?installationId=...` — read a wallet with matching `X-Device-Key` and `X-App-Store: web` headers.
 
-## API
+The API writes wallet balances only on the server. D1 uniqueness constraints protect against repeated attribution to the same installation. Rate limits apply to registration and attribution endpoints.
 
-- `GET /health` — health check.
-- `POST /v1/register` — create or retrieve an anonymous installation wallet;
-  a valid Samsung referrer can create one referral event.
-- `GET /v1/wallet?installationId=...` — read the balance; requires matching
-  `X-Device-Key` request header.
+## Android build
 
-The D1 schema uses unique constraints for device keys, referred installations,
-and referral transactions. The batch used to create a referral event, record
-its transaction, credit the referrer's wallet and mark the event credited runs
-atomically. Repeated API calls therefore do not add the same reward twice.
+The new `web` product flavor is separate from the Play and Samsung flavors and requests INTERNET permission only in the web APK manifest. Its package ID is `com.awisogera.votingpostermaker.web`, allowing it to coexist with the Play Store edition on one phone.
 
-## Important verification limitations
+Build/test tasks used by CI include `lintWebRelease`, `testWebReleaseUnitTest`, `assembleWebRelease`, and `bundleWebRelease`. A production APK must be signed with a release key before upload to R2. Never put the keystore or passwords in source code, chat messages, or a committed Gradle properties file; use protected GitHub Actions secrets or a secure local signing environment.
 
-Samsung's Install Referrer Library is an attribution signal, not proof of a
-unique human. The SDK reports the referrer and install timing to the app; this
-Worker receives those values from the app and cannot cryptographically verify
-that a modified client told the truth. Android ID is pseudonymous and may
-change after a factory reset or signing-key/user changes. A determined attacker
-can modify a client or use multiple devices. This is a useful first release
-foundation, not a 100% fraud-proof cash-payment system.
+## Updating the APK
 
-Before cash conversion or automated payouts, add stronger app/device integrity
-checks, server-side anomaly review, clear reward terms and a manual dispute
-process. Do not promise users a reward until the real Galaxy Store path has been
-tested with the official Samsung library.
+Build and verify the next signed web APK, then upload it to the same R2 object key. Keep the Android package ID and signing certificate unchanged for in-place updates. Increment the web flavor's version code for each published update. Test download, signature, installation, first launch, referral code entry, wallet refresh, and duplicate-code rejection before announcing a release.
 
-## Samsung SDK note
+## Privacy and security notes
 
-Samsung requires a Samsung account to view the Install Referrer Library's full
-integration instructions. The Android code currently has an optional reflective
-bridge to the Samsung client API and deliberately does not add an unverified
-third-party AAR/Maven dependency. After Seller Portal access, obtain the official
-library from Samsung, add its signed-off SDK artifact to the Samsung flavor,
-and run an install test on Galaxy Store 4.5.20.1 or newer.
+The service stores a random installation UUID, a SHA-256 pseudonymous Android ID-derived device key, referral code, wallet balance, referral transactions and timestamps. It hashes the connecting IP for short-lived rate limiting and deletes older daily counters. It does not receive poster images, selected photos or poster contents. Users do not need an email address, phone number or password.
 
-## Privacy
-
-The service stores an installation UUID, a hashed Android ID, referral code,
-wallet balance, referral transaction records and timestamps. The Worker hashes
-the connecting IP for short-lived registration rate limiting and deletes older
-daily counters. Update the published privacy policy before releasing this flavor.
+A device key is not a unique-human guarantee and may change after a factory reset or signing-key/user changes. A modified client or multiple devices can still attempt abuse. Before cash conversion or automated payouts, add stronger integrity checks, anomaly review, clear reward terms and a dispute process. Do not describe this MVP as fraud-proof.
