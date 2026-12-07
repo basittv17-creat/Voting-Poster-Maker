@@ -16,6 +16,9 @@
     <string name="candidate_b">Candidate B</string>
     <string name="share_app">Share App</string>
     <string name="referral_wallet">Referral &amp; Wallet</string>
+    <string name="coin_palace_title">Coin Palace</string>
+    <string name="withdraw_coins_locked">Withdraw Coins · Unlock at 10,000</string>
+    <string name="withdraw_coins_ready">Withdraw Coins</string>
     <string name="wallet_title">Referral &amp; Coins</string>
     <string name="wallet_loading">Loading your wallet…</string>
     <string name="wallet_balance">Your balance</string>
