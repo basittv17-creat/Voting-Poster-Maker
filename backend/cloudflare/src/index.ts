@@ -395,6 +395,7 @@ async function downloadApk(request: Request, env: Env): Promise<Response> {
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set("content-type", "application/vnd.android.package-archive");
+  headers.set("content-length", String(object.size));
   headers.set("content-disposition", 'attachment; filename="Voting-Poster-Maker.apk"');
   headers.set("cache-control", "public, max-age=300");
   headers.set("x-content-type-options", "nosniff");
