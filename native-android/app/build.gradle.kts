@@ -18,10 +18,40 @@ android {
         applicationId = "com.awisogera.votingpostermaker"
         minSdk = 24
         targetSdk = 36
-        // Fixed release version; increment manually only for an approved Play release.
+        // Keep the existing Play identity/version unchanged. The Samsung flavor
+        // has a separate package ID and independent version track below.
         versionCode = 14
         versionName = "10.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField(
+            "String",
+            "REFERRAL_API_BASE_URL",
+            "\"${providers.gradleProperty("referralApiBaseUrl").orElse("").get()}\"",
+        )
+        buildConfigField(
+            "String",
+            "GALAXY_STORE_APP_URL",
+            "\"${providers.gradleProperty("galaxyStoreAppUrl").orElse("").get()}\"",
+        )
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION_STORE", "\"play\"")
+        }
+        create("samsung") {
+            dimension = "distribution"
+            applicationIdSuffix = ".samsung"
+            versionCode = 1
+            versionName = "1.0.0"
+            buildConfigField("String", "DISTRIBUTION_STORE", "\"samsung\"")
+        }
     }
     if (signingProperties != null && signingFile != null) {
         fun signingValue(name: String) = signingProperties.getProperty(name)?.takeIf(String::isNotBlank)
