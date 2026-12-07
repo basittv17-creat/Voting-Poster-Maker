@@ -193,4 +193,4 @@ jobs:
         with:
           name: voting-poster-maker-kotlin-signed-apk
           if-no-files-found: error
-          path: native-android/app/build/outputs/apk/release/app-release.apk
+          path: native-android/app/build/outputs/apk/play/release/app-play-release.apk
