@@ -1,7 +1,6 @@
 export interface Env {
   DB: D1Database;
-  APK_BUCKET?: R2Bucket;
-  APK_OBJECT_KEY?: string;
+  APK_DOWNLOAD_URL?: string;
   GALAXY_STORE_URL?: string;
   COINS_PER_REFERRAL?: string;
   ALLOWED_ORIGIN?: string;
@@ -387,22 +386,12 @@ function downloadPage(request: Request): Response {
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
 
-async function downloadApk(request: Request, env: Env): Promise<Response> {
-  if (!env.APK_BUCKET) return new Response("APK storage is not configured yet.", { status: 503 });
-  const key = env.APK_OBJECT_KEY || "voting-poster-maker-latest.apk";
-  const object = await env.APK_BUCKET.get(key);
-  if (!object) return new Response("APK is not uploaded yet.", { status: 404 });
-  const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set("content-type", "application/vnd.android.package-archive");
-  headers.set("content-length", String(object.size));
-  headers.set("content-disposition", 'attachment; filename="Voting-Poster-Maker.apk"');
-  headers.set("cache-control", "public, max-age=300");
-  headers.set("x-content-type-options", "nosniff");
-  if (object.httpEtag) headers.set("etag", object.httpEtag);
-  return new Response(request.method === "HEAD" ? null : object.body, {
-    status: 200, headers,
-  });
+async function downloadApk(_request: Request, env: Env): Promise<Response> {
+  const target = env.APK_DOWNLOAD_URL;
+  if (!target || !target.startsWith("https://github.com/")) {
+    return new Response("APK download is not configured yet.", { status: 503 });
+  }
+  return Response.redirect(target, 302);
 }
 
 async function getWalletRoute(request: Request, env: Env, url: URL, origin: string): Promise<Response> {
