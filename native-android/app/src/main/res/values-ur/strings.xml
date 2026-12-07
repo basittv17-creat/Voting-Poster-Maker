@@ -211,4 +211,12 @@
     <string name="wallet_open_failed">Coin Palace نہیں کھل سکا۔ دوبارہ کوشش کریں۔</string>
     <string name="wallet_how_to_earn">کوائنز کیسے کمائیں اور نکلوائیں</string>
     <string name="wallet_how_to_earn_steps">دوست کو ریفر کریں: آپ کے لنک سے ایپ انسٹال کرکے پہلی بار کھولنے پر 100 کوائنز۔\nپوسٹر شیئر کریں: ہر تصدیق شدہ شیئر پر 10 کوائنز؛ شیئر کی تصدیق ابھی فعال نہیں، اس لیے فی الحال کریڈٹ نہیں ہوں گے۔\nWithdraw: 10,000 کوائنز پر کھلے گا۔ ادائیگی بھیجنے کا نظام ابھی منسلک نہیں۔</string>
+    <string name="poster_share_reward_note">پوسٹر شیئر کرنے کے لیے WhatsApp یا WhatsApp Business منتخب کریں۔ ایپ میں واپس آنے پر 10 کوائنز ملیں گے۔ ایپ یہ تصدیق نہیں کر سکتی کہ پیغام حقیقت میں بھیجا گیا تھا۔</string>
+    <string name="wallet_how_to_earn_steps">دوست کو ریفر کریں: آپ کے لنک سے ایپ انسٹال کرکے پہلی بار کھولنے پر 100 کوائنز۔\nپوسٹر شیئر کریں: WhatsApp یا WhatsApp Business منتخب کرکے ایپ میں واپس آنے پر 10 کوائنز۔\nWithdraw: 10,000 کوائنز پر کھلے گا۔ ادائیگی بھیجنے کا نظام ابھی منسلک نہیں۔</string>
+    <string name="poster_share_congratulations">مبارک ہو!</string>
+    <string name="poster_share_reward_earned">آپ نے پوسٹر شیئر کرنے پر 10 کوائنز حاصل کیے ہیں۔</string>
+    <string name="poster_share_choose_app">پوسٹر شیئر کرنے کے لیے ایپ منتخب کریں</string>
+    <string name="poster_share_whatsapp">WhatsApp</string>
+    <string name="poster_share_whatsapp_business">WhatsApp Business</string>
+    <string name="poster_share_whatsapp_missing">اس ڈیوائس پر WhatsApp یا WhatsApp Business انسٹال نہیں ہے۔</string>
 </resources>
