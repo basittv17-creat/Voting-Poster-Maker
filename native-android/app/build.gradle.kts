@@ -52,6 +52,13 @@ android {
             versionName = "1.0.0"
             buildConfigField("String", "DISTRIBUTION_STORE", "\"samsung\"")
         }
+        create("web") {
+            dimension = "distribution"
+            applicationIdSuffix = ".web"
+            versionCode = 1
+            versionName = "1.0.0"
+            buildConfigField("String", "DISTRIBUTION_STORE", "\"web\"")
+        }
     }
     if (signingProperties != null && signingFile != null) {
         fun signingValue(name: String) = signingProperties.getProperty(name)?.takeIf(String::isNotBlank)
