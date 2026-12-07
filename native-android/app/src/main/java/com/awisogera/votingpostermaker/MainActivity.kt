@@ -109,7 +109,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+        if (BuildConfig.DISTRIBUTION_STORE != "play") {
             ReferralBootstrap.start(applicationContext)
         }
         files = PosterFiles(applicationContext)
@@ -534,7 +534,7 @@ class MainActivity : Activity() {
             menu.add(0, 2, 1, R.string.language)
             menu.add(0, 3, 2, R.string.tutorial_menu)
             menu.add(0, 4, 3, R.string.privacy_policy)
-            if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+            if (BuildConfig.DISTRIBUTION_STORE != "play") {
                 menu.add(0, 5, 4, R.string.referral_wallet)
             }
             setOnMenuItemClickListener {
@@ -579,7 +579,7 @@ class MainActivity : Activity() {
         }
 
     private fun shareApp() {
-        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+        if (BuildConfig.DISTRIBUTION_STORE != "play") {
             startActivity(Intent(this, ReferralWalletActivity::class.java))
             return
         }
