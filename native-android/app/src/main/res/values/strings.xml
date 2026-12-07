@@ -22,7 +22,6 @@
     <string name="wallet_title">Referral &amp; Coins</string>
     <string name="share_and_earn">Share and Earn</string>
     <string name="share_earn_explainer">Share your referral link. When a new person installs the app using your link and opens it for the first time, you earn 100 coins.</string>
-    <string name="poster_share_reward_note">Poster sharing reward: 10 coins per verified share. Share verification is not active yet, so poster shares are not credited at this time.</string>
     <string name="withdraw_your_payment">Withdraw your payment</string>
     <string name="withdraw_locked">Withdraw · Unlock at 10,000 coins</string>
     <string name="withdrawal_process_message">Your balance is %1$d coins. The minimum withdrawal is 10,000 coins. Once you reach the minimum, you can request a payout. Payment-method selection and payout processing are not connected yet; no payment details are collected in this version.</string>
@@ -211,7 +210,6 @@
     <string name="wallet_open_failed">Could not open Coin Palace. Please try again.</string>
     <string name="wallet_how_to_earn">How to Earn &amp; Withdraw</string>
     <string name="wallet_how_to_earn_steps">Refer a friend: Earn 100 coins when they install your referral link and open the app once.\nShare a poster: 10 coins per verified share; verification is not active yet, so these are not credited.\nWithdraw: Unlocks at 10,000 coins. Payout processing is not connected yet.</string>
-    <string name="poster_share_reward_note">Share a poster: earn 10 coins when you return from WhatsApp or WhatsApp Business. The app cannot verify whether the message was actually sent.</string>
     <string name="wallet_how_to_earn_steps">Refer a friend: Earn 100 coins when they install your referral link and open the app once.\nShare a poster: Earn 10 coins after choosing WhatsApp or WhatsApp Business and returning to the app.\nWithdraw: Unlocks at 10,000 coins. Payout processing is not connected yet.</string>
     <string name="poster_share_congratulations">Congratulations!</string>
     <string name="poster_share_reward_earned">You have earned 10 coins for sharing your poster.</string>
@@ -219,4 +217,5 @@
     <string name="poster_share_whatsapp">WhatsApp</string>
     <string name="poster_share_whatsapp_business">WhatsApp Business</string>
     <string name="poster_share_whatsapp_missing">WhatsApp and WhatsApp Business are not installed on this device.</string>
+    <string name="poster_share_reward_note">Share a poster: earn 10 coins when you return from WhatsApp or WhatsApp Business. The app cannot verify whether the message was actually sent.</string>
 </resources>
