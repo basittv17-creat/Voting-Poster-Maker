@@ -20,6 +20,12 @@
     <string name="withdraw_coins_locked">10,000 کوائنز پر واپسی کھلے گی</string>
     <string name="withdraw_coins_ready">کوائنز نکلوائیں</string>
     <string name="wallet_title">ریفرل اور کوائنز</string>
+    <string name="share_and_earn">شیئر کریں اور کمائیں</string>
+    <string name="share_earn_explainer">اپنا ریفرل لنک شیئر کریں۔ اگر کوئی نیا شخص آپ کے لنک سے ایپ انسٹال کرکے پہلی بار کھولے گا تو آپ کو 100 کوائنز ملیں گے۔</string>
+    <string name="poster_share_reward_note">پوسٹر شیئر کرنے پر 10 کوائنز فی تصدیق شدہ شیئر۔ شیئر کی تصدیق ابھی فعال نہیں، اس لیے فی الحال پوسٹر شیئر کرنے پر کوائنز نہیں ملیں گے۔</string>
+    <string name="withdraw_your_payment">اپنی ادائیگی نکلوائیں</string>
+    <string name="withdraw_locked">Withdraw · 10,000 کوائنز پر کھلے گا</string>
+    <string name="withdrawal_process_message">آپ کے پاس %1$d کوائنز ہیں۔ رقم نکلوانے کے لیے کم از کم 10,000 کوائنز ضروری ہیں۔ حد پوری ہونے پر آپ ادائیگی کی درخواست دے سکیں گے۔ ادائیگی کا طریقہ منتخب کرنے اور رقم بھیجنے کا نظام ابھی منسلک نہیں، اس ورژن میں ادائیگی کی معلومات نہیں لی جائیں گی۔</string>
     <string name="wallet_loading">آپ کا والٹ لوڈ ہو رہا ہے…</string>
     <string name="wallet_balance">آپ کا بیلنس</string>
     <string name="wallet_coins">%1$d کوائنز</string>
