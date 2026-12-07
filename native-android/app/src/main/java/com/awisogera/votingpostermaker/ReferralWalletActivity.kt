@@ -273,6 +273,7 @@ class ReferralWalletActivity : Activity() {
         }
         refreshButton.isEnabled = false
         worker.execute {
+            runCatching { PosterShareRewardQueue.sync(applicationContext) }
             val result = runCatching { ReferralApi.wallet(applicationContext) }
             runOnUiThread {
                 refreshButton.isEnabled = true
