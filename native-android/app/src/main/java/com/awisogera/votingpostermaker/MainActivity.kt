@@ -70,6 +70,7 @@ class MainActivity : Activity() {
     private lateinit var saveButton: View
     private lateinit var state: EditorState
     private var tutorialStep = TUTORIAL_NONE
+    private var tutorialWelcomeDialog: AlertDialog? = null
     private var tutorialBannerVisible = false
     private var tutorialTargetView: View? = null
     private var tutorialTargetForeground: android.graphics.drawable.Drawable? = null
@@ -412,12 +413,17 @@ class MainActivity : Activity() {
         clearTutorialVisuals()
         if (replay) tutorialPrefs.edit().putBoolean("completed", false).apply()
         tutorialStep = TUTORIAL_NONE
-        AlertDialog.Builder(this)
+        tutorialWelcomeDialog?.dismiss()
+        tutorialWelcomeDialog = AlertDialog.Builder(this)
             .setTitle(R.string.tutorial_welcome_title)
             .setMessage(R.string.tutorial_welcome_message)
             .setPositiveButton(R.string.tutorial_next) { _, _ -> showTutorialStep(TUTORIAL_A_PHOTO) }
             .setNegativeButton(R.string.tutorial_skip) { _, _ -> completeTutorial() }
-            .show()
+            .show().also { dialog ->
+                dialog.setOnDismissListener {
+                    if (tutorialWelcomeDialog === dialog) tutorialWelcomeDialog = null
+                }
+            }
     }
 
     private fun showTutorialStep(step: Int) {

@@ -2,6 +2,7 @@ package com.awisogera.votingpostermaker
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Instrumentation
 import android.content.Intent
 import android.content.IntentFilter
@@ -260,53 +261,21 @@ class PosterIntegrationTest {
         PosterFiles(context).save(EditorState())
         val activity = startEditorWithoutSkippingTutorial()
         try {
-            val automation = instrumentation.uiAutomation
-            automation.serviceInfo = automation.serviceInfo.apply {
-                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-            }
             val welcome = activity.getString(R.string.tutorial_welcome_title)
             awaitDialogText(welcome)
-            val skip = activity.getString(R.string.tutorial_skip)
-            val end = SystemClock.uptimeMillis() + 8000L
+
+            // Exercise the actual AlertDialog negative button directly. Accessibility
+            // node IDs/text are inconsistent on some API 35 emulator images.
+            val dialogField = MainActivity::class.java
+                .getDeclaredField("tutorialWelcomeDialog").apply { isAccessible = true }
+            val dialog = dialogField.get(activity) as? AlertDialog
+            assertNotNull("Tutorial welcome dialog instance should be available", dialog)
+            val skipButton = dialog!!.getButton(AlertDialog.BUTTON_NEGATIVE)
+            assertNotNull("Tutorial welcome dialog Skip button should exist", skipButton)
+            assertTrue("Tutorial welcome dialog Skip button should be clickable", skipButton.isClickable)
             var clicked = false
-            while (!clicked && SystemClock.uptimeMillis() < end) {
-                val roots = instrumentation.uiAutomation.windows.mapNotNull { it.root } +
-                    listOfNotNull(instrumentation.uiAutomation.rootInActiveWindow)
-                val nodes = roots.flatMap { root ->
-                    root.findAccessibilityNodeInfosByViewId("android:id/button2").orEmpty()
-                }
-                val node = nodes.firstOrNull { it.text?.toString() == skip }
-                if (node != null) {
-                    clicked = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-                    // AlertDialog's negative button has a stable framework view ID. On
-                    // emulators that expose it but reject ACTION_CLICK, tap its real bounds.
-                    if (!clicked) {
-                        val bounds = android.graphics.Rect()
-                        node.getBoundsInScreen(bounds)
-                        if (!bounds.isEmpty) {
-                            val x = bounds.exactCenterX()
-                            val y = bounds.exactCenterY()
-                            val downTime = SystemClock.uptimeMillis()
-                            val down = android.view.MotionEvent.obtain(
-                                downTime, downTime,
-                                android.view.MotionEvent.ACTION_DOWN, x, y, 0)
-                            val up = android.view.MotionEvent.obtain(
-                                downTime, downTime + 80,
-                                android.view.MotionEvent.ACTION_UP, x, y, 0)
-                            try {
-                                instrumentation.uiAutomation.injectInputEvent(down, true)
-                                instrumentation.uiAutomation.injectInputEvent(up, true)
-                                clicked = true
-                            } finally {
-                                down.recycle()
-                                up.recycle()
-                            }
-                        }
-                    }
-                }
-                if (!clicked) SystemClock.sleep(80)
-            }
-            assertTrue("Tutorial welcome dialog Skip button should be present and clickable", clicked)
+            instrumentation.runOnMainSync { clicked = skipButton.performClick() }
+            assertTrue("Tutorial welcome dialog Skip button should handle a click", clicked)
             eventually { prefs.getBoolean("completed", false) }
         } finally {
             prefs.edit().putBoolean("completed", true).apply()
