@@ -411,6 +411,70 @@ async function downloadApk(_request: Request, env: Env): Promise<Response> {
   return Response.redirect(target, 302);
 }
 
+async function posterShareReward(request: Request, env: Env, origin: string): Promise<Response> {
+  let body: { installationId?: unknown; deviceKey?: unknown; store?: unknown; eventId?: unknown };
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+      return json({ ok: false, error: "request_too_large" }, 413, origin);
+    }
+    body = JSON.parse(raw);
+  } catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
+
+  if (!isUuid(body.installationId) || !isDeviceKey(body.deviceKey) ||
+      !isUuid(body.eventId) || (body.store !== "web" && body.store !== "samsung")) {
+    return json({ ok: false, error: "invalid_share_reward" }, 400, origin);
+  }
+
+  const installation = await env.DB.prepare(
+    `SELECT installation_id FROM installations
+      WHERE installation_id = ? AND device_key = ? AND store = ?`,
+  ).bind(body.installationId, body.deviceKey, body.store).first<{ installation_id: string }>();
+  if (!installation) return json({ ok: false, error: "wallet_not_found" }, 404, origin);
+
+  const existing = await env.DB.prepare(
+    "SELECT id FROM coin_transactions WHERE id = ? AND installation_id = ? AND reason = 'poster_share_action'",
+  ).bind(body.eventId, body.installationId).first<{ id: string }>();
+  if (!existing) {
+    const now = new Date();
+    const nowSeconds = Math.floor(now.getTime() / 1000);
+    const dayStart = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 1000);
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO coin_transactions(id, installation_id, delta, reason, created_at)
+         SELECT ?, installation_id, 10, 'poster_share_action', ?
+           FROM installations
+          WHERE installation_id = ? AND device_key = ? AND store = ?
+            AND (SELECT COUNT(*) FROM coin_transactions
+                  WHERE installation_id = ? AND reason = 'poster_share_action' AND created_at >= ?) < 20`,
+      ).bind(body.eventId, nowSeconds, body.installationId, body.deviceKey, body.store, body.installationId, dayStart),
+      env.DB.prepare(
+        `UPDATE wallets SET balance = balance + 10, updated_at = ?
+          WHERE installation_id = ? AND changes() > 0`,
+      ).bind(nowSeconds, body.installationId),
+    ]);
+  }
+
+  const credited = await env.DB.prepare(
+    "SELECT id FROM coin_transactions WHERE id = ? AND installation_id = ? AND reason = 'poster_share_action'",
+  ).bind(body.eventId, body.installationId).first<{ id: string }>();
+  if (!credited) {
+    return json({ ok: false, error: "daily_share_reward_limit" }, 429, origin);
+  }
+
+  const latest = await getWallet(env, body.installationId);
+  if (!latest) return json({ ok: false, error: "wallet_unavailable" }, 503, origin);
+  return json({
+    ok: true,
+    installationId: latest.installation_id,
+    referralCode: latest.referral_code,
+    balance: latest.balance,
+    referralUrl: referralUrl(env, latest.referral_code, request.url, String(body.store)),
+    referralStatus: "poster_share_credited",
+    rewardedCoins: 10,
+  }, 200, origin);
+}
+
 async function getWalletRoute(request: Request, env: Env, url: URL, origin: string): Promise<Response> {
   const installationId = url.searchParams.get("installationId") || "";
   const deviceKey = request.headers.get("X-Device-Key") || "";
@@ -464,7 +528,7 @@ export default {
       if (url.pathname === "/v1/register" && request.method === "POST") {
         return register(request, env, configuredOrigin);
       }
-      if (url.pathname === "/v1/wallet" && request.method === "GET") {
+      if (url.pathname === "/v1/poster-share" && request.method === "POST") {\n        return posterShareReward(request, env, configuredOrigin);\n      }\n      if (url.pathname === "/v1/wallet" && request.method === "GET") {
         return getWalletRoute(request, env, url, configuredOrigin);
       }
       return json({ ok: false, error: "not_found" }, 404, configuredOrigin);
