@@ -89,6 +89,8 @@ class MainActivity : Activity() {
     private val purple = 0xff651abb.toInt()
     private val ink = 0xff1c1529.toInt()
     private val lavender = 0xfff5edfd.toInt()
+    private var removerProgressOverlay: FrameLayout? = null
+    private var removerProgressText: TextView? = null
 
     override fun attachBaseContext(newBase: Context) {
         val language = newBase.getSharedPreferences("editor-language", MODE_PRIVATE).getString("tag", null)
@@ -277,9 +279,47 @@ class MainActivity : Activity() {
                     android.content.res.ColorStateList.valueOf(0x30651abb),
                     shape(0x12ffffff, 14), shape(0x30ffffff, 14))
                 setOnClickListener { if (ready) actions[index]() }
-                addView(ToolIcon(this@MainActivity, index).apply {
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(dp(47), dp(47)))
+                val toolIcon: View = if (index == 3) {
+                    FrameLayout(this@MainActivity).apply {
+                        addView(ToolIcon(this@MainActivity, index).apply {
+                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        }, FrameLayout.LayoutParams(-1, -1))
+                        val progressOverlay = FrameLayout(this@MainActivity).apply {
+                            visibility = View.GONE
+                            background = shape(0xfff5edfd.toInt(), 14)
+                            isClickable = false
+                            isFocusable = false
+                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        }
+                        val spinner = ProgressBar(this@MainActivity).apply {
+                            isIndeterminate = true
+                            indeterminateTintList = android.content.res.ColorStateList.valueOf(purple)
+                        }
+                        progressOverlay.addView(
+                            spinner,
+                            FrameLayout.LayoutParams(dp(43), dp(43), Gravity.CENTER)
+                        )
+                        val percent = label("0%", 10f, bold = true).apply {
+                            gravity = Gravity.CENTER
+                            setTextColor(purple)
+                            setPadding(dp(1), 0, dp(1), 0)
+                            background = shape(Color.WHITE, 10)
+                            elevation = dp(1).toFloat()
+                        }
+                        progressOverlay.addView(
+                            percent,
+                            FrameLayout.LayoutParams(dp(29), dp(18), Gravity.CENTER)
+                        )
+                        removerProgressOverlay = progressOverlay
+                        removerProgressText = percent
+                        addView(progressOverlay, FrameLayout.LayoutParams(-1, -1))
+                    }
+                } else {
+                    ToolIcon(this@MainActivity, index).apply {
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }
+                }
+                item.addView(toolIcon, LinearLayout.LayoutParams(dp(47), dp(47)))
                 addView(label(caption, 10f, bold = true).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
@@ -875,6 +915,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun updateRemoverProgress(visible: Boolean, percent: Int? = null) {
+        val updateView = Runnable {
+            val overlay = removerProgressOverlay ?: return@Runnable
+            overlay.visibility = if (visible && !isDestroyed) View.VISIBLE else View.GONE
+            removerProgressText?.text = percent?.coerceIn(0, 100)?.let { "$it%" } ?: "…"
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) updateView.run() else main.post(updateView)
+    }
+
     private fun hasValidatedInternet(): Boolean {
         val connectivity = getSystemService(ConnectivityManager::class.java)
         val network = connectivity.activeNetwork ?: return false
@@ -887,33 +936,25 @@ class MainActivity : Activity() {
         val original = state[side].original ?: return
         if (!removing.add(side)) return
 
+        updateRemoverProgress(true, 0)
         val engine = SubjectCutout(applicationContext, files)
         val segmenter = engine.createSegmenter()
         val installer = ModuleInstall.getClient(this)
-        val progressUi = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(24), dp(18), dp(24), dp(18))
-            addView(ProgressBar(this@MainActivity), LinearLayout.LayoutParams(dp(38), dp(38)))
-        }
-        val progressText = label(getString(R.string.model_checking), 14f).apply {
-            setPaddingRelative(dp(16), 0, 0, 0)
-        }
-        progressUi.addView(progressText, LinearLayout.LayoutParams(0, -2, 1f))
-        val dialog = AlertDialog.Builder(this).setView(progressUi).setCancelable(false).create()
-        dialog.show()
 
         val processingStarted = AtomicBoolean(false)
         val flowFinished = AtomicBoolean(false)
         lateinit var listener: InstallStatusListener
+        lateinit var downloadTimeout: Runnable
 
         fun finishWithError(message: Int) {
             if (!flowFinished.compareAndSet(false, true)) return
             runCatching { installer.unregisterListener(listener) }
+            main.removeCallbacks(downloadTimeout)
             segmenter.close()
             main.post {
                 removing.remove(side)
+                updateRemoverProgress(removing.isNotEmpty())
                 if (isDestroyed) return@post
-                dialog.dismiss()
                 AlertDialog.Builder(this).setTitle(R.string.background_remover).setMessage(message)
                     .setPositiveButton(R.string.done, null).show()
             }
@@ -922,7 +963,8 @@ class MainActivity : Activity() {
         fun startProcessing() {
             if (!processingStarted.compareAndSet(false, true)) return
             runCatching { installer.unregisterListener(listener) }
-            main.post { if (!isDestroyed) progressText.text = getString(R.string.removing) }
+            main.removeCallbacks(downloadTimeout)
+            updateRemoverProgress(true)
             inference.execute {
                 var key: String? = null
                 val result = runCatching {
@@ -937,16 +979,15 @@ class MainActivity : Activity() {
                 segmenter.close()
                 main.post {
                     removing.remove(side)
+                    updateRemoverProgress(removing.isNotEmpty())
                     if (!flowFinished.compareAndSet(false, true)) {
                         files.discard(key)
                         return@post
                     }
                     if (isDestroyed || state[side].original != original) {
-                        if (!isDestroyed) dialog.dismiss()
                         files.discard(key)
                         return@post
                     }
-                    dialog.dismiss()
                     result.onSuccess { photo ->
                         val previous = state[side].cutout
                         val savedKey = requireNotNull(key)
@@ -964,19 +1005,24 @@ class MainActivity : Activity() {
             }
         }
 
-        listener = InstallStatusListener { update ->
-            when (update.installState) {
-                STATE_DOWNLOADING -> update.progressInfo?.let {
-                    val percent = ((it.bytesDownloaded * 100L) / it.totalBytesToDownload).toInt().coerceIn(0, 100)
-                    progressText.text = getString(R.string.model_downloading_percent, percent)
-                } ?: run { progressText.text = getString(R.string.model_downloading) }
+        listener = InstallStatusListener { status ->
+            when (status.installState) {
+                STATE_DOWNLOADING -> {
+                    val percent = status.progressInfo?.let { info ->
+                        val total = info.totalBytesToDownload
+                        if (total > 0L) {
+                            ((info.bytesDownloaded.coerceIn(0L, total) * 100L) / total).toInt()
+                        } else null
+                    }
+                    updateRemoverProgress(true, percent)
+                }
                 STATE_DOWNLOAD_PAUSED -> {
                     if (!hasValidatedInternet()) finishWithError(R.string.model_no_internet)
-                    else progressText.text = getString(R.string.model_download_paused)
+                    else updateRemoverProgress(true)
                 }
-                STATE_INSTALLING -> progressText.text = getString(R.string.model_installing)
+                STATE_INSTALLING -> updateRemoverProgress(true, 100)
                 STATE_COMPLETED -> {
-                    progressText.text = getString(R.string.model_installed_processing)
+                    updateRemoverProgress(true, 100)
                     startProcessing()
                 }
                 STATE_FAILED, STATE_CANCELED -> finishWithError(
@@ -985,6 +1031,15 @@ class MainActivity : Activity() {
             }
         }
 
+        downloadTimeout = Runnable {
+            if (!processingStarted.get() && !flowFinished.get()) {
+                finishWithError(
+                    if (!hasValidatedInternet()) R.string.model_no_internet else R.string.model_download_failed
+                )
+            }
+        }
+        main.postDelayed(downloadTimeout, 180_000L)
+
         installer.areModulesAvailable(segmenter)
             .addOnSuccessListener { availability ->
                 if (availability.areModulesAvailable()) {
@@ -992,7 +1047,7 @@ class MainActivity : Activity() {
                 } else if (!hasValidatedInternet()) {
                     finishWithError(R.string.model_no_internet)
                 } else {
-                    progressText.text = getString(R.string.model_downloading)
+                    updateRemoverProgress(true, 0)
                     val request = ModuleInstallRequest.newBuilder()
                         .addApi(segmenter)
                         .setListener(listener)
@@ -1000,7 +1055,7 @@ class MainActivity : Activity() {
                     installer.installModules(request)
                         .addOnSuccessListener { response ->
                             if (response.areModulesAlreadyInstalled()) startProcessing()
-                            else progressText.text = getString(R.string.model_downloading)
+                            else updateRemoverProgress(true)
                         }
                         .addOnFailureListener {
                             finishWithError(
