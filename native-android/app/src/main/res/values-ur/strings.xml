@@ -160,4 +160,6 @@
     <string name="switch_names">نام تبدیل کریں</string>
     <string name="no_names_to_switch">تبدیل کرنے سے پہلے کم از کم ایک امیدوار کا نام لکھیں۔</string>
     <string name="names_switched">امیدواروں کے نام تبدیل ہو گئے ہیں۔</string>
+    <string name="privacy_policy">رازداری کی پالیسی</string>
+    <string name="privacy_policy_unavailable">رازداری کی پالیسی نہیں کھل سکی۔ براہِ کرم بعد میں دوبارہ کوشش کریں۔</string>
 </resources>

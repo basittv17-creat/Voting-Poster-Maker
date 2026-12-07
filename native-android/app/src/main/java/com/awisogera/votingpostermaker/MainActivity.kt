@@ -466,15 +466,23 @@ class MainActivity : Activity() {
             menu.add(0, 1, 0, R.string.share_app)
             menu.add(0, 2, 1, R.string.language)
             menu.add(0, 3, 2, R.string.tutorial_menu)
+            menu.add(0, 4, 3, R.string.privacy_policy)
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     1 -> shareApp()
                     2 -> chooseLanguage()
                     3 -> showTutorialWelcome(replay = true)
+                    4 -> openPrivacyPolicy()
                 }
                 true
             }
         }.show()
+    }
+
+    private fun openPrivacyPolicy() {
+        val policyUrl = "https://basittv17-creat.github.io/Voting-Poster-Maker/privacy-policy.html"
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(policyUrl))) }
+            .onFailure { notice(R.string.privacy_policy_unavailable) }
     }
 
     private fun chooseLanguage() {

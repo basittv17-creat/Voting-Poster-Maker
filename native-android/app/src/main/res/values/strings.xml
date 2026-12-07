@@ -160,4 +160,6 @@
     <string name="switch_names">Switch Names</string>
     <string name="no_names_to_switch">Add at least one candidate name before switching.</string>
     <string name="names_switched">Candidate names switched.</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="privacy_policy_unavailable">Could not open the privacy policy. Please try again later.</string>
 </resources>

@@ -118,8 +118,8 @@ jobs:
           fi
           version_code=$(echo "$package_line" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
           version_name=$(echo "$package_line" | sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p")
-          if [[ "$version_code" != "13" || "$version_name" != "10.3" ]]; then
-            echo "::error::Native release version is fixed at 10.3 (versionCode 13); found versionName=$version_name versionCode=$version_code."
+          if [[ "$version_code" != "14" || "$version_name" != "10.4" ]]; then
+            echo "::error::Native release version must be 10.4 (versionCode 14); found versionName=$version_name versionCode=$version_code."
             exit 1
           fi
           echo "Fixed release version verified: versionName=$version_name versionCode=$version_code"

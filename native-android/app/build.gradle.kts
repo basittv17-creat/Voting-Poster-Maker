@@ -18,9 +18,9 @@ android {
         applicationId = "com.awisogera.votingpostermaker"
         minSdk = 24
         targetSdk = 36
-        // Existing main branch candidate. Keep fixed until Play Console confirms the next available version.
-        versionCode = 13
-        versionName = "10.3"
+        // Fixed release version; increment manually only for an approved Play release.
+        versionCode = 14
+        versionName = "10.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     if (signingProperties != null && signingFile != null) {
