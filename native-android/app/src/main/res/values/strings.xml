@@ -189,4 +189,9 @@
     <string name="model_no_internet">Your device is not connected to the internet, so the background remover could not be downloaded. Connect to Wi-Fi or mobile data and try again. If the model was downloaded before, it can work offline.</string>
     <string name="model_download_failed">The background remover could not be downloaded. Check Google Play services, your connection and available storage, then try again.</string>
     <string name="model_ready">Background remover is ready and working. The model is saved on your device and can be used offline.</string>
+
+    <string name="web_referral_instructions">If you opened this app from a friend's download link, enter the referral code shown on that page. The inviter receives coins after the code is accepted.</string>
+    <string name="web_referral_code_hint">Enter referral code</string>
+    <string name="web_referral_apply">Apply referral code</string>
+
 </resources>
