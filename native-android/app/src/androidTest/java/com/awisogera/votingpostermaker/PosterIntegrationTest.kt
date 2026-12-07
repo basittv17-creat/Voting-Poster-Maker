@@ -138,7 +138,8 @@ class PosterIntegrationTest {
             eventually { toolbar(activity).getChildAt(2).isEnabled }
             val automation = instrumentation.uiAutomation
             automation.serviceInfo = automation.serviceInfo.apply {
-                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                    AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             }
             val panels = listOf(R.string.templates, R.string.background_remover, R.string.add_text)
             for ((offset, title) in panels.withIndex()) {

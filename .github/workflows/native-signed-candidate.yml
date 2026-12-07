@@ -98,6 +98,25 @@ jobs:
           new_aab=app/build/outputs/bundle/release/app-release.aab
           new_apk=app/build/outputs/apk/release/app-release.apk
           test -s "$new_aab" && test -s "$new_apk"
+          # R8 must emit a mapping and rename at least one app-owned class. This
+          # guards against shipping a release with shrinking enabled but no obfuscation.
+          mapping=app/build/outputs/mapping/release/mapping.txt
+          test -s "$mapping"
+          python3 - "$mapping" <<'PY'
+          import sys
+          from pathlib import Path
+
+          mapped = []
+          for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+              if not line or line[0].isspace() or " -> " not in line or not line.endswith(":"):
+                  continue
+              original, obfuscated = line[:-1].split(" -> ", 1)
+              if original.startswith("com.awisogera.votingpostermaker.") and obfuscated != original:
+                  mapped.append((original, obfuscated))
+          if not mapped:
+              raise SystemExit("R8 mapping contains no obfuscated app-owned classes.")
+          print(f"R8 obfuscation verified for {len(mapped)} app-owned classes.")
+          PY
           # Public upload certificate, verified against the legacy 10.2 AAB
           # (run 45854719481) and both native outputs (run 47405605923).
           # This is not a private signing key or the Play app-signing certificate.
@@ -162,6 +181,7 @@ jobs:
           path: |
             native-android/app/build/outputs/bundle/release/app-release.aab
             native-android/app/build/outputs/apk/release/app-release.apk
+            native-android/app/build/outputs/mapping/release/mapping.txt
       - name: Upload Kotlin signed AAB separately
         uses: actions/upload-artifact@v4
         with:

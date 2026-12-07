@@ -26,7 +26,9 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import android.widget.BaseAdapter
 import android.widget.CheckBox
 import android.widget.EditText
@@ -134,13 +136,11 @@ class MainActivity : Activity() {
     }
 
     private fun buildLayout() {
-        @Suppress("DEPRECATION")
-        run {
-            window.statusBarColor = 0xff241078.toInt()
-            window.navigationBarColor = Color.WHITE
-            // White status icons stay readable against the new indigo-to-violet header.
-            window.decorView.systemUiVisibility =
-                if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+        // Draw the app window edge-to-edge on Android 15+ and on older supported versions.
+        WindowCompat.enableEdgeToEdge(window)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
         }
 
         root = LinearLayout(this).apply {
@@ -148,11 +148,12 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.WHITE)
             layoutDirection = resources.configuration.layoutDirection
         }
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= 35) {
-                val edges = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
-            }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(safe.left, safe.top, safe.right, maxOf(safe.bottom, ime.bottom))
             insets
         }
 
@@ -339,7 +340,7 @@ class MainActivity : Activity() {
             setMargins(dp(7), dp(5), dp(7), dp(5))
         })
         setContentView(root)
-        root.requestApplyInsets()
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun swapCandidatePhotos() {

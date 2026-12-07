@@ -37,7 +37,10 @@ android {
     buildTypes.named("release") {
         isMinifyEnabled = true
         isShrinkResources = true
-        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        proguardFiles(
+            getDefaultProguardFile("proguard-android-optimize.txt"),
+            "proguard-rules.pro",
+        )
     }
     bundle {
         // The in-app selector must have all three translations on every device.
