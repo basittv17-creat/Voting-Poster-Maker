@@ -138,7 +138,7 @@ object ReferralBootstrap {
     @Volatile private var started = false
 
     fun start(context: Context) {
-        if (BuildConfig.DISTRIBUTION_STORE != "samsung" ||
+        if (BuildConfig.DISTRIBUTION_STORE == "play" ||
             BuildConfig.REFERRAL_API_BASE_URL.isBlank() || started) return
         synchronized(this) {
             if (started) return
