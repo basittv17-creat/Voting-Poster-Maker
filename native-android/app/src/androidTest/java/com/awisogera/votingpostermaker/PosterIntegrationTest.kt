@@ -267,7 +267,35 @@ class PosterIntegrationTest {
                     listOfNotNull(instrumentation.uiAutomation.rootInActiveWindow)
                 val node = roots.asSequence().flatMap { it.findAccessibilityNodeInfosByText(skip).orEmpty().asSequence() }
                     .firstOrNull { it.text?.toString() == skip }
-                if (node != null) clicked = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                if (node != null) {
+                    clicked = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                    // Some emulator/API combinations expose AlertDialog buttons in the
+                    // accessibility tree but do not dispatch ACTION_CLICK for them.
+                    // Fall back to a real touch at the button's visible screen bounds.
+                    if (!clicked) {
+                        val bounds = android.graphics.Rect()
+                        node.getBoundsInScreen(bounds)
+                        if (!bounds.isEmpty) {
+                            val x = bounds.exactCenterX()
+                            val y = bounds.exactCenterY()
+                            val downTime = SystemClock.uptimeMillis()
+                            val down = android.view.MotionEvent.obtain(
+                                downTime, downTime,
+                                android.view.MotionEvent.ACTION_DOWN, x, y, 0)
+                            val up = android.view.MotionEvent.obtain(
+                                downTime, downTime + 80,
+                                android.view.MotionEvent.ACTION_UP, x, y, 0)
+                            try {
+                                instrumentation.uiAutomation.injectInputEvent(down, true)
+                                instrumentation.uiAutomation.injectInputEvent(up, true)
+                                clicked = true
+                            } finally {
+                                down.recycle()
+                                up.recycle()
+                            }
+                        }
+                    }
+                }
                 if (!clicked) SystemClock.sleep(80)
             }
             assertTrue("Tutorial skip button should be clickable", clicked)
