@@ -211,4 +211,12 @@
     <string name="wallet_open_failed">Coin Palace नहीं खुल सका। कृपया फिर कोशिश करें।</string>
     <string name="wallet_how_to_earn">कॉइन कैसे कमाएँ और निकालें</string>
     <string name="wallet_how_to_earn_steps">दोस्त को रेफ़र करें: आपके लिंक से ऐप इंस्टॉल करके पहली बार खोलने पर 100 कॉइन।\nपोस्टर शेयर करें: हर सत्यापित शेयर पर 10 कॉइन; शेयर सत्यापन अभी सक्रिय नहीं है, इसलिए फिलहाल कॉइन क्रेडिट नहीं होंगे।\nWithdraw: 10,000 कॉइन पर खुलेगा। भुगतान भेजने की सुविधा अभी जुड़ी नहीं है।</string>
+    <string name="poster_share_reward_note">पोस्टर शेयर करने के लिए WhatsApp या WhatsApp Business चुनें। ऐप पर वापस आने पर 10 कॉइन मिलेंगे। ऐप यह सत्यापित नहीं कर सकता कि संदेश वास्तव में भेजा गया था।</string>
+    <string name="wallet_how_to_earn_steps">दोस्त को रेफ़र करें: आपके लिंक से ऐप इंस्टॉल करके पहली बार खोलने पर 100 कॉइन।\nपोस्टर शेयर करें: WhatsApp या WhatsApp Business चुनकर ऐप पर लौटने पर 10 कॉइन।\nWithdraw: 10,000 कॉइन पर खुलेगा। भुगतान भेजने की सुविधा अभी जुड़ी नहीं है।</string>
+    <string name="poster_share_congratulations">बधाई हो!</string>
+    <string name="poster_share_reward_earned">पोस्टर शेयर करने पर आपको 10 कॉइन मिले हैं।</string>
+    <string name="poster_share_choose_app">पोस्टर शेयर करने के लिए ऐप चुनें</string>
+    <string name="poster_share_whatsapp">WhatsApp</string>
+    <string name="poster_share_whatsapp_business">WhatsApp Business</string>
+    <string name="poster_share_whatsapp_missing">इस डिवाइस पर WhatsApp या WhatsApp Business इंस्टॉल नहीं है।</string>
 </resources>
