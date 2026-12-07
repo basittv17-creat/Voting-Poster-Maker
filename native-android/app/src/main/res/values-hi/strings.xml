@@ -162,4 +162,5 @@
     <string name="names_switched">उम्मीदवारों के नाम बदल दिए गए हैं।</string>
     <string name="privacy_policy">गोपनीयता नीति</string>
     <string name="privacy_policy_unavailable">गोपनीयता नीति नहीं खुल सकी। कृपया बाद में फिर कोशिश करें।</string>
+    <string name="poster_share_message">यह पोस्टर Voting Poster Maker ऐप से बनाया गया है। ऐप को Google Play Store से डाउनलोड करें: %1$s</string>
 </resources>
