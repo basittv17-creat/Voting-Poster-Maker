@@ -319,7 +319,7 @@ class MainActivity : Activity() {
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }
                 }
-                item.addView(toolIcon, LinearLayout.LayoutParams(dp(47), dp(47)))
+                addView(toolIcon, LinearLayout.LayoutParams(dp(47), dp(47)))
                 addView(label(caption, 10f, bold = true).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
