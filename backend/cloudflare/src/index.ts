@@ -112,7 +112,7 @@ function randomCode(): string {
 
 async function getWallet(env: Env, installationId: string): Promise<WalletRow | null> {
   return env.DB.prepare(
-    `SELECT i.installation_id, i.referral_code, w.balance
+    `SELECT i.installation_id, i.referral_code, w.balance, i.store
        FROM installations i
        JOIN wallets w ON w.installation_id = i.installation_id
       WHERE i.installation_id = ?`,
