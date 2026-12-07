@@ -91,4 +91,11 @@ dependencies {
     testImplementation("org.json:json:20250517")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
+
+    // Samsung publishes the Install Referrer Library behind Samsung Developer
+    // sign-in. Add its official AAR/JAR under app/libs when it is available.
+    listOf("libs/samsung-install-referrer.aar", "libs/samsung-install-referrer.jar")
+        .map(::file)
+        .filter { it.isFile }
+        .forEach { add("samsungImplementation", files(it)) }
 }
