@@ -20,6 +20,12 @@
     <string name="withdraw_coins_locked">10,000 कॉइन्स पर खुलेगा</string>
     <string name="withdraw_coins_ready">कॉइन्स निकालें</string>
     <string name="wallet_title">रेफ़रल और कॉइन्स</string>
+    <string name="share_and_earn">शेयर करें और कमाएँ</string>
+    <string name="share_earn_explainer">अपना रेफ़रल लिंक शेयर करें। यदि कोई नया व्यक्ति आपके लिंक से ऐप इंस्टॉल करके पहली बार खोलेगा, तो आपको 100 कॉइन्स मिलेंगे।</string>
+    <string name="poster_share_reward_note">पोस्टर शेयर करने पर हर सत्यापित शेयर के 10 कॉइन्स। शेयर सत्यापन अभी सक्रिय नहीं है, इसलिए फिलहाल पोस्टर शेयर करने पर कॉइन्स नहीं मिलेंगे।</string>
+    <string name="withdraw_your_payment">अपना भुगतान निकालें</string>
+    <string name="withdraw_locked">Withdraw · 10,000 कॉइन्स पर खुलेगा</string>
+    <string name="withdrawal_process_message">आपके पास %1$d कॉइन्स हैं। निकासी के लिए कम से कम 10,000 कॉइन्स चाहिए। सीमा पूरी होने पर आप भुगतान का अनुरोध कर सकेंगे। भुगतान का तरीका चुनने और भुगतान भेजने की सुविधा अभी जुड़ी नहीं है; इस संस्करण में भुगतान विवरण नहीं लिया जाएगा।</string>
     <string name="wallet_loading">आपका वॉलेट लोड हो रहा है…</string>
     <string name="wallet_balance">आपका बैलेंस</string>
     <string name="wallet_coins">%1$d कॉइन्स</string>
