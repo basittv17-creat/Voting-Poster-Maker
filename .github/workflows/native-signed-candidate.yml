@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   candidate:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/samsung-referral-wallet'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -80,24 +80,27 @@ jobs:
           signing_path.write_text("\n".join(properties) + "\n", encoding="ascii")
           PY
           unset STORE_FILE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD
-          ./gradlew --no-daemon :app:bundlePlayRelease :app:assemblePlayRelease
+          ./gradlew --no-daemon :app:bundlePlayRelease :app:assemblePlayRelease :app:assembleWebRelease
       - name: Verify signed outputs
         run: |
           set -euo pipefail
           export LC_ALL=C
           aab=app/build/outputs/bundle/playRelease/app-play-release.aab
           apk=app/build/outputs/apk/play/release/app-play-release.apk
+          web_apk=app/build/outputs/apk/web/release/app-web-release.apk
           jarsigner -verify "$aab" | tee "$RUNNER_TEMP/vpm-aab-signature.txt"
           grep -Fxq 'jar verified.' "$RUNNER_TEMP/vpm-aab-signature.txt"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
-          sha256sum "$aab" "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$web_apk"
+          sha256sum "$aab" "$apk" "$web_apk"
       - name: Check pinned upload certificate, package identity, target API and 16 KB alignment
         run: |
           set -euo pipefail
           export LC_ALL=C
           new_aab=app/build/outputs/bundle/playRelease/app-play-release.aab
           new_apk=app/build/outputs/apk/play/release/app-play-release.apk
-          test -s "$new_aab" && test -s "$new_apk"
+          web_apk=app/build/outputs/apk/web/release/app-web-release.apk
+          test -s "$new_aab" && test -s "$new_apk" && test -s "$web_apk"
           # R8 must emit a mapping and rename at least one app-owned class. This
           # guards against shipping a release with shrinking enabled but no obfuscation.
           mapping=app/build/outputs/mapping/playRelease/mapping.txt
@@ -130,6 +133,18 @@ jobs:
             exit 1
           fi
           echo "Both native outputs match the verified legacy upload certificate."
+          web_package_line=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$web_apk" | grep -m1 '^package:')
+          if [[ "$web_package_line" != *"name='com.awisogera.votingpostermaker.web'"* ]]; then
+            echo "::error::Unexpected website APK application ID."
+            exit 1
+          fi
+          web_cert_report=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$web_apk")
+          web_fp=$(awk -F ': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' <<< "$web_cert_report" | tr -d '\r' | tr '[:lower:]' '[:upper:]')
+          if [[ "$web_fp" != "$expected" ]]; then
+            echo "::error::Website APK must use the configured verified release signing certificate."
+            exit 1
+          fi
+          echo "Website APK signature and package identity verified."
           package_line=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$new_apk" | grep -m1 '^package:')
           if [[ "$package_line" != *"name='com.awisogera.votingpostermaker'"* ]]; then
             echo "::error::Unexpected Kotlin application ID."
@@ -181,6 +196,7 @@ jobs:
           path: |
             native-android/app/build/outputs/bundle/playRelease/app-play-release.aab
             native-android/app/build/outputs/apk/play/release/app-play-release.apk
+            native-android/app/build/outputs/apk/web/release/app-web-release.apk
             native-android/app/build/outputs/mapping/playRelease/mapping.txt
       - name: Upload Kotlin signed AAB separately
         uses: actions/upload-artifact@v4
@@ -194,3 +210,10 @@ jobs:
           name: voting-poster-maker-kotlin-signed-apk
           if-no-files-found: error
           path: native-android/app/build/outputs/apk/play/release/app-play-release.apk
+
+      - name: Upload signed website APK separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: voting-poster-maker-web-signed-apk
+          if-no-files-found: error
+          path: native-android/app/build/outputs/apk/web/release/app-web-release.apk
