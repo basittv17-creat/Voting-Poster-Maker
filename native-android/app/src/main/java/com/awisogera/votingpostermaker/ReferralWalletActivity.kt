@@ -283,8 +283,9 @@ class ReferralWalletActivity : Activity() {
 
     private fun showSnapshot(value: ReferralWalletSnapshot) {
         snapshot = value
-        balanceView.text = getString(R.string.wallet_coins, value.balance)
-        val unlocked = value.balance >= 10_000
+        val visibleBalance = value.balance + PosterShareRewardQueue.pendingCoins(applicationContext)
+        balanceView.text = getString(R.string.wallet_coins, visibleBalance)
+        val unlocked = visibleBalance >= 10_000
         withdrawButton.isEnabled = unlocked
         withdrawButton.text = getString(
             if (unlocked) R.string.withdraw_your_payment else R.string.withdraw_locked
@@ -306,7 +307,7 @@ class ReferralWalletActivity : Activity() {
             "pending" -> getString(R.string.wallet_referrer_pending)
             else -> ""
         }
-        withdrawalHintView.text = getString(R.string.withdrawal_process_message, value.balance)
+        withdrawalHintView.text = getString(R.string.withdrawal_process_message, visibleBalance)
 
         when {
             intent.getBooleanExtra(EXTRA_OPEN_WITHDRAWAL, false) -> {
