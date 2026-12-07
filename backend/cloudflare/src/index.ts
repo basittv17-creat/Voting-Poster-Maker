@@ -21,6 +21,7 @@ type WalletRow = {
   installation_id: string;
   referral_code: string;
   balance: number;
+  store: "samsung" | "web";
 };
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -141,7 +142,11 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
 
   let body: RegisterBody;
   try {
-    body = await request.json() as RegisterBody;
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+      return json({ ok: false, error: "request_too_large" }, 413, origin);
+    }
+    body = JSON.parse(rawBody) as RegisterBody;
   } catch {
     return json({ ok: false, error: "invalid_json" }, 400, origin);
   }
@@ -159,16 +164,19 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
   // A repeat request or app-data reset on the same Android ID returns the
   // existing canonical wallet and never creates another referral reward.
   const existing = await env.DB.prepare(
-    `SELECT i.installation_id, i.referral_code, w.balance
+    `SELECT i.installation_id, i.referral_code, w.balance, i.store
        FROM installations i
        JOIN wallets w ON w.installation_id = i.installation_id
-      WHERE i.installation_id = ? OR i.device_key = ?
+      WHERE i.device_key = ?
       LIMIT 1`,
-  ).bind(body.installationId, body.deviceKey).first<WalletRow>();
+  ).bind(body.deviceKey).first<WalletRow>();
 
   let wallet = existing;
   let referralStatus = "none";
   if (existing) {
+    if (existing.store !== body.store) {
+      return json({ ok: false, error: "installation_store_mismatch" }, 409, origin);
+    }
     await env.DB.prepare("UPDATE installations SET last_seen_at = ? WHERE installation_id = ?")
       .bind(nowSeconds, existing.installation_id).run();
     const previousEvent = await env.DB.prepare(
@@ -189,18 +197,18 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
     // Installation and zero-balance wallet are created atomically.
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT OR IGNORE INTO installations(installation_id, device_key, referral_code, created_at, last_seen_at) VALUES(?, ?, ?, ?, ?)",
-      ).bind(body.installationId, body.deviceKey, code, nowSeconds, nowSeconds),
+        "INSERT OR IGNORE INTO installations(installation_id, device_key, referral_code, store, created_at, last_seen_at) VALUES(?, ?, ?, ?, ?, ?)",
+      ).bind(body.installationId, body.deviceKey, code, String(body.store), nowSeconds, nowSeconds),
       env.DB.prepare(
         "INSERT OR IGNORE INTO wallets(installation_id, balance, updated_at) SELECT installation_id, 0, ? FROM installations WHERE installation_id = ?",
       ).bind(nowSeconds, body.installationId),
     ]);
 
     wallet = await env.DB.prepare(
-      `SELECT i.installation_id, i.referral_code, w.balance
+      `SELECT i.installation_id, i.referral_code, w.balance, i.store
          FROM installations i JOIN wallets w ON w.installation_id = i.installation_id
-        WHERE i.installation_id = ? OR i.device_key = ? LIMIT 1`,
-    ).bind(body.installationId, body.deviceKey).first<WalletRow>();
+        WHERE i.device_key = ? LIMIT 1`,
+    ).bind(body.deviceKey).first<WalletRow>();
 
     const codeFromStore = body.store === "samsung" && attributionIsPlausible(body, nowSeconds)
       ? parseReferralCode(body.rawReferrer)
@@ -220,6 +228,7 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
            SELECT ?, owner.installation_id, ?, owner.referral_code, ?, 'pending', ?
              FROM installations owner
             WHERE owner.referral_code = ?
+              AND owner.store = 'samsung'
               AND owner.installation_id <> ?
               AND EXISTS(SELECT 1 FROM installations referred WHERE referred.installation_id = ?)
               AND NOT EXISTS(
@@ -283,8 +292,13 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
 
 async function attributeWebReferral(request: Request, env: Env, origin: string): Promise<Response> {
   let body: RegisterBody;
-  try { body = await request.json() as RegisterBody; }
-  catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
+  try {
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+      return json({ ok: false, error: "request_too_large" }, 413, origin);
+    }
+    body = JSON.parse(rawBody) as RegisterBody;
+  } catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
 
   const code = typeof body.referralCode === "string" ? body.referralCode.trim().toUpperCase() : "";
   if (body.store !== "web" || !isUuid(body.installationId) ||
@@ -299,7 +313,7 @@ async function attributeWebReferral(request: Request, env: Env, origin: string):
   const referred = await env.DB.prepare(
     `SELECT i.installation_id, i.referral_code, w.balance, i.created_at
        FROM installations i JOIN wallets w ON w.installation_id = i.installation_id
-      WHERE i.installation_id = ? AND i.device_key = ?`,
+      WHERE i.installation_id = ? AND i.device_key = ? AND i.store = 'web'`,
   ).bind(body.installationId, body.deviceKey).first<WalletRow & { created_at: number }>();
   if (!referred) return json({ ok: false, error: "wallet_not_found" }, 404, origin);
   const registrationAge = Math.floor(now.getTime() / 1000) - referred.created_at;
@@ -331,7 +345,7 @@ async function attributeWebReferral(request: Request, env: Env, origin: string):
          )
          SELECT ?, owner.installation_id, ?, owner.referral_code, ?, 'pending', ?
            FROM installations owner
-          WHERE owner.referral_code = ? AND owner.installation_id <> ?
+          WHERE owner.referral_code = ? AND owner.store = 'web' AND owner.installation_id <> ?
             AND EXISTS(SELECT 1 FROM installations referred WHERE referred.installation_id = ?)
             AND NOT EXISTS(SELECT 1 FROM referral_events prior WHERE prior.referred_installation_id = ?)`,
       ).bind(eventId, referred.installation_id, coins, nowSeconds, code,
@@ -402,12 +416,16 @@ async function getWalletRoute(request: Request, env: Env, url: URL, origin: stri
   }
 
   const wallet = await env.DB.prepare(
-    `SELECT i.installation_id, i.device_key, i.referral_code, w.balance
+    `SELECT i.installation_id, i.device_key, i.referral_code, w.balance, i.store
        FROM installations i JOIN wallets w ON w.installation_id = i.installation_id
       WHERE i.installation_id = ? AND i.device_key = ?`,
   ).bind(installationId, deviceKey).first<WalletRow & { device_key: string }>();
 
   if (!wallet) return json({ ok: false, error: "wallet_not_found" }, 404, origin);
+  const requestedStore = request.headers.get("X-App-Store") || "samsung";
+  if (requestedStore !== wallet.store) {
+    return json({ ok: false, error: "installation_store_mismatch" }, 403, origin);
+  }
   return json({
     ok: true,
     installationId: wallet.installation_id,
