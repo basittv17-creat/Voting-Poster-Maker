@@ -26,7 +26,7 @@ object ReferralApi {
         val body = JSONObject().apply {
             put("installationId", identity.installationId)
             put("deviceKey", identity.deviceKey)
-            put("store", "samsung")
+            put("store", BuildConfig.DISTRIBUTION_STORE)
             put("referrerStatus", attribution.status)
             put("rawReferrer", attribution.rawReferrer ?: JSONObject.NULL)
             put("clickTimestampSeconds", attribution.clickTimestampSeconds)
@@ -43,6 +43,20 @@ object ReferralApi {
             context,
             snapshot.installationId,
         )
+        return snapshot
+    }
+
+    fun attribute(context: Context, referralCode: String): ReferralWalletSnapshot {
+        val identity = AnonymousInstallIdentityStore.get(context)
+        val body = JSONObject().apply {
+            put("installationId", identity.installationId)
+            put("deviceKey", identity.deviceKey)
+            put("store", "web")
+            put("referralCode", referralCode.trim().uppercase())
+        }
+        val response = request(context, method = "POST", path = "/v1/attribute", body = body)
+        val snapshot = parseSnapshot(response)
+        AnonymousInstallIdentityStore.adoptCanonicalInstallationId(context, snapshot.installationId)
         return snapshot
     }
 
@@ -74,7 +88,7 @@ object ReferralApi {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("X-App-Store", "samsung")
+            setRequestProperty("X-App-Store", BuildConfig.DISTRIBUTION_STORE)
             if (deviceKey != null) setRequestProperty("X-Device-Key", deviceKey)
             if (body != null) {
                 doOutput = true
@@ -130,11 +144,19 @@ object ReferralBootstrap {
             if (started) return
             started = true
         }
-        SamsungInstallReferrer.read(context.applicationContext) { attribution ->
+        if (BuildConfig.DISTRIBUTION_STORE == "web") {
             Thread({
-                runCatching { ReferralApi.register(context.applicationContext, attribution) }
-                    .onFailure { started = false }
+                runCatching {
+                    ReferralApi.register(context.applicationContext, SamsungInstallAttribution("unavailable"))
+                }.onFailure { started = false }
             }, "referral-registration").start()
+        } else {
+            SamsungInstallReferrer.read(context.applicationContext) { attribution ->
+                Thread({
+                    runCatching { ReferralApi.register(context.applicationContext, attribution) }
+                        .onFailure { started = false }
+                }, "referral-registration").start()
+            }
         }
     }
 }
