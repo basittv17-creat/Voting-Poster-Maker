@@ -109,6 +109,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+            ReferralBootstrap.start(applicationContext)
+        }
         files = PosterFiles(applicationContext)
         output = PosterOutput(applicationContext, files)
         documentSave = savedInstanceState?.getString("document")?.let { name ->
