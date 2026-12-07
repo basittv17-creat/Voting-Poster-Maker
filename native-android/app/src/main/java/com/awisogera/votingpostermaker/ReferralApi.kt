@@ -38,7 +38,12 @@ object ReferralApi {
             path = "/v1/register",
             body = body,
         )
-        return parseSnapshot(response)
+        val snapshot = parseSnapshot(response)
+        AnonymousInstallIdentityStore.adoptCanonicalInstallationId(
+            context,
+            snapshot.installationId,
+        )
+        return snapshot
     }
 
     fun wallet(context: Context): ReferralWalletSnapshot {
