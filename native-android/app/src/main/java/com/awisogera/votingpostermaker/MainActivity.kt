@@ -499,10 +499,13 @@ class MainActivity : Activity() {
             }.setNegativeButton(R.string.cancel, null).show()
     }
 
+    private fun playStoreUrl(): String =
+        "https://play.google.com/store/apps/details?id=$packageName"
+
     private fun shareApp() {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "https://play.google.com/store/apps/details?id=$packageName")
+            putExtra(Intent.EXTRA_TEXT, playStoreUrl())
         }
         startActivity(Intent.createChooser(intent, getString(R.string.share_app)))
     }
@@ -1101,6 +1104,7 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, getString(R.string.poster_share_message, playStoreUrl()))
             clipData = ClipData.newRawUri(file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
