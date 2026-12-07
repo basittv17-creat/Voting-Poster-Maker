@@ -60,6 +60,18 @@ object ReferralApi {
         return snapshot
     }
 
+    fun rewardPosterShare(context: Context, eventId: String): ReferralWalletSnapshot {
+        val identity = AnonymousInstallIdentityStore.get(context)
+        val body = JSONObject().apply {
+            put("installationId", identity.installationId)
+            put("deviceKey", identity.deviceKey)
+            put("store", BuildConfig.DISTRIBUTION_STORE)
+            put("eventId", eventId)
+        }
+        val response = request(context, method = "POST", path = "/v1/poster-share", body = body)
+        return parseSnapshot(response)
+    }
+
     fun wallet(context: Context): ReferralWalletSnapshot {
         val identity = AnonymousInstallIdentityStore.get(context)
         val response = request(
