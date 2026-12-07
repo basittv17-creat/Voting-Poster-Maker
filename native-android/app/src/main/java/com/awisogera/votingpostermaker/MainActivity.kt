@@ -579,6 +579,10 @@ class MainActivity : Activity() {
         }
 
     private fun shareApp() {
+        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+            startActivity(Intent(this, ReferralWalletActivity::class.java))
+            return
+        }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, playStoreUrl())
