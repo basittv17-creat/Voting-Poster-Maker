@@ -278,7 +278,7 @@ class PosterIntegrationTest {
     private fun startEditorWithoutSkippingTutorial() = instrumentation.startActivitySync(
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-    private fun openEditor(): MainActivity {
+    private fun openEditor(): Activity {
         context.getSharedPreferences("first-run-tutorial", android.content.Context.MODE_PRIVATE)
             .edit().putBoolean("completed", true).commit()
         return startEditorWithoutSkippingTutorial()
