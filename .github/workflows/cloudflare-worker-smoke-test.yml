@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           base="https://voting-poster-referrals.votingpostermaker.workers.dev"
-          apk="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.0/Voting-Poster-Maker-web.apk"
+          apk="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.3/Voting-Poster-Maker-web.apk"
           health=$(curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$base/health")
           HEALTH_JSON="$health" python3 - <<'PY'
           import json, os
