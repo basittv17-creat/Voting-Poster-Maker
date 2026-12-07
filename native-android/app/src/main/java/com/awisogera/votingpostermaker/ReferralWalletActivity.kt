@@ -238,7 +238,14 @@ class ReferralWalletActivity : Activity() {
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_TEXT,
-                getString(R.string.wallet_share_message, link),
+                getString(
+                    if (BuildConfig.DISTRIBUTION_STORE == "web") {
+                        R.string.web_wallet_share_message
+                    } else {
+                        R.string.wallet_share_message
+                    },
+                    link,
+                ),
             )
         }
         startActivity(Intent.createChooser(intent, getString(R.string.wallet_share_chooser)))
