@@ -1,0 +1,40 @@
+name: Cloudflare Worker build
+
+on:
+  push:
+    branches: [feature/samsung-referral-wallet]
+    paths:
+      - 'backend/cloudflare/src/**'
+      - 'backend/cloudflare/wrangler.toml'
+      - 'backend/cloudflare/migrations/**'
+      - '.github/workflows/cloudflare-worker-build.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle the TypeScript Worker
+        working-directory: backend/cloudflare
+        run: |
+          npx --yes esbuild@0.25.0 src/index.ts --bundle --platform=browser --format=esm --target=es2022 --outfile=dist/worker.js
+          node --check dist/worker.js
+      - name: Commit deployment bundle to feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/cloudflare/dist/worker.js
+          if git diff --cached --quiet; then
+            echo "Worker bundle is unchanged."
+            exit 0
+          fi
+          git commit -m "Build Cloudflare Worker deployment bundle [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
