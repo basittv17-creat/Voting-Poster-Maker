@@ -164,7 +164,7 @@ class ReferralWalletActivity : Activity() {
         linkView.text = value.referralUrl ?: getString(R.string.wallet_no_link)
         shareButton.isEnabled = !value.referralUrl.isNullOrBlank()
         statusView.text = when (value.referralStatus) {
-            "credited" -> getString(R.string.wallet_loading)
+            "credited" -> getString(R.string.wallet_referral_credited)
             "pending" -> getString(R.string.wallet_referrer_pending)
             else -> ""
         }
