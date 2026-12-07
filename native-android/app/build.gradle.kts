@@ -55,8 +55,8 @@ android {
         create("web") {
             dimension = "distribution"
             applicationIdSuffix = ".web"
-            versionCode = 1
-            versionName = "1.0.0"
+            versionCode = 2
+            versionName = "1.0.1"
             buildConfigField("String", "DISTRIBUTION_STORE", "\"web\"")
         }
     }
