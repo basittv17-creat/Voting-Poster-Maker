@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application android:allowBackup="false" android:icon="@drawable/voting_poster_icon"
         android:roundIcon="@drawable/voting_poster_icon" android:label="@string/app_name"
         android:supportsRtl="true" android:theme="@style/Theme.Poster">
