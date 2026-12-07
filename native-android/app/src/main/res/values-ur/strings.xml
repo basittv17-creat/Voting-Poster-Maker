@@ -32,6 +32,7 @@
     <string name="wallet_privacy_note">ای میل یا پاس ورڈ کی ضرورت نہیں۔ والٹ کے لیے ایپ کی ایک نجی انسٹالیشن شناخت استعمال ہوتی ہے۔</string>
     <string name="wallet_referrer_pending">انسٹال کا ذریعہ تصدیق نہیں ہو سکا، اس لیے ریفرل کوائنز نہیں دیے گئے۔</string>
     <string name="wallet_retry">دوبارہ کوشش کریں</string>
+    <string name="wallet_referral_credited">ریفرل کی تصدیق ہو گئی ہے اور بھیجنے والے کے کوائنز جمع ہو گئے ہیں۔</string>
     <string name="language">زبان</string>
     <string name="cancel">منسوخ کریں</string>
     <string name="close">بند کریں</string>
