@@ -5,6 +5,8 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -44,6 +46,16 @@ import java.util.Locale
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import com.google.android.gms.common.moduleinstall.InstallStatusListener
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_CANCELED
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_DOWNLOADING
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_DOWNLOAD_PAUSED
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_FAILED
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState.STATE_INSTALLING
 
 class MainActivity : Activity() {
     private lateinit var files: PosterFiles
@@ -863,48 +875,143 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun hasValidatedInternet(): Boolean {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val network = connectivity.activeNetwork ?: return false
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
     private fun remove(side: Side) {
         val original = state[side].original ?: return
         if (!removing.add(side)) return
-        val progress = progress(R.string.removing)
-        inference.execute {
-            var key: String? = null
-            val cutout = runCatching {
-                when (val result = SubjectCutout(applicationContext, files).process(original)) {
-                    is SubjectCutout.Result.Ready -> {
-                        key = result.key
-                        requireNotNull(files.load(result.key, 900))
-                    }
-                    SubjectCutout.Result.DownloadRequested -> throw DownloadPending()
-                    SubjectCutout.Result.NoSubject -> throw NothingDetected()
-                }
-            }
+
+        val engine = SubjectCutout(applicationContext, files)
+        val segmenter = engine.createSegmenter()
+        val installer = ModuleInstall.getClient(this)
+        val progressUi = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(18), dp(24), dp(18))
+            addView(ProgressBar(this@MainActivity), LinearLayout.LayoutParams(dp(38), dp(38)))
+        }
+        val progressText = label(getString(R.string.model_checking), 14f).apply {
+            setPaddingRelative(dp(16), 0, 0, 0)
+        }
+        progressUi.addView(progressText, LinearLayout.LayoutParams(0, -2, 1f))
+        val dialog = AlertDialog.Builder(this).setView(progressUi).setCancelable(false).create()
+        dialog.show()
+
+        val processingStarted = AtomicBoolean(false)
+        val flowFinished = AtomicBoolean(false)
+        lateinit var listener: InstallStatusListener
+
+        fun finishWithError(message: Int) {
+            if (!flowFinished.compareAndSet(false, true)) return
+            runCatching { installer.unregisterListener(listener) }
+            segmenter.close()
             main.post {
                 removing.remove(side)
-                if (isDestroyed || state[side].original != original) {
-                    if (!isDestroyed) progress.dismiss()
-                    files.discard(key)
-                    return@post
-                }
-                progress.dismiss()
-                cutout.onSuccess {
-                    val previous = state[side].cutout
-                    val result = requireNotNull(key)
-                    previewPhotos[result] = it
-                    update(state.update(side, state[side].copy(cutout = result, useCutout = true)))
-                    flush(listOf(previous))
-                }.onFailure {
-                    files.discard(key)
-                    val message = when (it) {
-                        is DownloadPending -> R.string.model_downloading
-                        is NothingDetected -> R.string.no_subject
-                        else -> R.string.model_error
+                if (isDestroyed) return@post
+                dialog.dismiss()
+                AlertDialog.Builder(this).setTitle(R.string.background_remover).setMessage(message)
+                    .setPositiveButton(R.string.done, null).show()
+            }
+        }
+
+        fun startProcessing() {
+            if (!processingStarted.compareAndSet(false, true)) return
+            runCatching { installer.unregisterListener(listener) }
+            main.post { if (!isDestroyed) progressText.text = getString(R.string.removing) }
+            inference.execute {
+                var key: String? = null
+                val result = runCatching {
+                    when (val cutout = engine.process(original, segmenter)) {
+                        is SubjectCutout.Result.Ready -> {
+                            key = cutout.key
+                            requireNotNull(files.load(cutout.key, 900))
+                        }
+                        SubjectCutout.Result.NoSubject -> throw NothingDetected()
                     }
-                    AlertDialog.Builder(this).setTitle(R.string.background_remover).setMessage(message)
-                        .setPositiveButton(R.string.done, null).show()
+                }
+                segmenter.close()
+                main.post {
+                    removing.remove(side)
+                    if (!flowFinished.compareAndSet(false, true)) {
+                        files.discard(key)
+                        return@post
+                    }
+                    if (isDestroyed || state[side].original != original) {
+                        if (!isDestroyed) dialog.dismiss()
+                        files.discard(key)
+                        return@post
+                    }
+                    dialog.dismiss()
+                    result.onSuccess { photo ->
+                        val previous = state[side].cutout
+                        val savedKey = requireNotNull(key)
+                        previewPhotos[savedKey] = photo
+                        update(state.update(side, state[side].copy(cutout = savedKey, useCutout = true)))
+                        flush(listOf(previous))
+                        notice(R.string.model_ready)
+                    }.onFailure {
+                        files.discard(key)
+                        val message = if (it is NothingDetected) R.string.no_subject else R.string.model_error
+                        AlertDialog.Builder(this).setTitle(R.string.background_remover).setMessage(message)
+                            .setPositiveButton(R.string.done, null).show()
+                    }
                 }
             }
         }
+
+        listener = InstallStatusListener { update ->
+            when (update.installState) {
+                STATE_DOWNLOADING -> update.progressInfo?.let {
+                    val percent = ((it.bytesDownloaded * 100L) / it.totalBytesToDownload).toInt().coerceIn(0, 100)
+                    progressText.text = getString(R.string.model_downloading_percent, percent)
+                } ?: run { progressText.text = getString(R.string.model_downloading) }
+                STATE_DOWNLOAD_PAUSED -> {
+                    if (!hasValidatedInternet()) finishWithError(R.string.model_no_internet)
+                    else progressText.text = getString(R.string.model_download_paused)
+                }
+                STATE_INSTALLING -> progressText.text = getString(R.string.model_installing)
+                STATE_COMPLETED -> {
+                    progressText.text = getString(R.string.model_installed_processing)
+                    startProcessing()
+                }
+                STATE_FAILED, STATE_CANCELED -> finishWithError(
+                    if (!hasValidatedInternet()) R.string.model_no_internet else R.string.model_download_failed
+                )
+            }
+        }
+
+        installer.areModulesAvailable(segmenter)
+            .addOnSuccessListener { availability ->
+                if (availability.areModulesAvailable()) {
+                    startProcessing()
+                } else if (!hasValidatedInternet()) {
+                    finishWithError(R.string.model_no_internet)
+                } else {
+                    progressText.text = getString(R.string.model_downloading)
+                    val request = ModuleInstallRequest.newBuilder()
+                        .addApi(segmenter)
+                        .setListener(listener)
+                        .build()
+                    installer.installModules(request)
+                        .addOnSuccessListener { response ->
+                            if (response.areModulesAlreadyInstalled()) startProcessing()
+                            else progressText.text = getString(R.string.model_downloading)
+                        }
+                        .addOnFailureListener {
+                            finishWithError(
+                                if (!hasValidatedInternet()) R.string.model_no_internet else R.string.model_download_failed
+                            )
+                        }
+                }
+            }
+            .addOnFailureListener {
+                finishWithError(if (!hasValidatedInternet()) R.string.model_no_internet else R.string.model_error)
+            }
     }
 
     private fun showTextTools() {
