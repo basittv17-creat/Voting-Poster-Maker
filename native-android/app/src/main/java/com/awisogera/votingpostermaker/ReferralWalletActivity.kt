@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -20,11 +21,13 @@ class ReferralWalletActivity : Activity() {
     private lateinit var statusView: TextView
     private lateinit var shareButton: Button
     private lateinit var refreshButton: Button
+    private var referralCodeInput: EditText? = null
+    private var applyReferralButton: Button? = null
     private var snapshot: ReferralWalletSnapshot? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (BuildConfig.DISTRIBUTION_STORE != "samsung") {
+        if (BuildConfig.DISTRIBUTION_STORE == "play") {
             finish()
             return
         }
@@ -99,6 +102,28 @@ class ReferralWalletActivity : Activity() {
         card.addView(linkView)
         root.addView(card)
 
+        if (BuildConfig.DISTRIBUTION_STORE == "web") {
+            root.addView(TextView(this).apply {
+                text = getString(R.string.web_referral_instructions)
+                textSize = 13f
+                setTextColor(0xff62596f.toInt())
+                setPadding(0, dp(16), 0, dp(6))
+            })
+            referralCodeInput = EditText(this).apply {
+                hint = getString(R.string.web_referral_code_hint)
+                singleLine = true
+                setTextColor(0xff24163a.toInt())
+                filters = arrayOf(android.text.InputFilter.LengthFilter(12))
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            }
+            root.addView(referralCodeInput)
+            applyReferralButton = Button(this).apply {
+                text = getString(R.string.web_referral_apply)
+                setOnClickListener { applyReferralCode() }
+            }
+            root.addView(applyReferralButton)
+        }
+
         statusView = TextView(this).apply {
             textSize = 13f
             setTextColor(0xff62596f.toInt())
@@ -131,13 +156,41 @@ class ReferralWalletActivity : Activity() {
         }
         statusView.text = getString(R.string.wallet_loading)
         refreshButton.isEnabled = false
-        SamsungInstallReferrer.read(applicationContext) { attribution ->
+        if (BuildConfig.DISTRIBUTION_STORE == "web") {
             worker.execute {
-                val result = runCatching { ReferralApi.register(applicationContext, attribution) }
+                val result = runCatching {
+                    ReferralApi.register(applicationContext, SamsungInstallAttribution("unavailable"))
+                }
                 runOnUiThread {
                     refreshButton.isEnabled = true
                     result.onSuccess(::showSnapshot).onFailure(::showError)
                 }
+            }
+        } else {
+            SamsungInstallReferrer.read(applicationContext) { attribution ->
+                worker.execute {
+                    val result = runCatching { ReferralApi.register(applicationContext, attribution) }
+                    runOnUiThread {
+                        refreshButton.isEnabled = true
+                        result.onSuccess(::showSnapshot).onFailure(::showError)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun applyReferralCode() {
+        val code = referralCodeInput?.text?.toString()?.trim().orEmpty().uppercase()
+        if (code.isBlank()) {
+            statusView.text = getString(R.string.web_referral_code_hint)
+            return
+        }
+        applyReferralButton?.isEnabled = false
+        worker.execute {
+            val result = runCatching { ReferralApi.attribute(applicationContext, code) }
+            runOnUiThread {
+                applyReferralButton?.isEnabled = true
+                result.onSuccess(::showSnapshot).onFailure(::showError)
             }
         }
     }
