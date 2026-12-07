@@ -16,6 +16,9 @@
     <string name="candidate_b">امیدوار B</string>
     <string name="share_app">ایپ شیئر کریں</string>
     <string name="referral_wallet">ریفرل اور والٹ</string>
+    <string name="coin_palace_title">کوائن پیلس</string>
+    <string name="withdraw_coins_locked">10,000 کوائنز پر واپسی کھلے گی</string>
+    <string name="withdraw_coins_ready">کوائنز نکلوائیں</string>
     <string name="wallet_title">ریفرل اور کوائنز</string>
     <string name="wallet_loading">آپ کا والٹ لوڈ ہو رہا ہے…</string>
     <string name="wallet_balance">آپ کا بیلنس</string>
