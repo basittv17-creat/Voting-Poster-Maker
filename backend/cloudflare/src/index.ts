@@ -300,7 +300,7 @@ async function getWalletRoute(request: Request, env: Env, url: URL, origin: stri
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const configuredOrigin = env.ALLOWED_ORIGIN || "*";
-    if (request.method === "OPTIONS") return json({ ok: true }, 204, configuredOrigin);
+    if (request.method === "OPTIONS") return json({ ok: true }, 200, configuredOrigin);
 
     const url = new URL(request.url);
     try {
