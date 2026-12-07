@@ -105,9 +105,9 @@ jobs:
           echo "Release signature verified."
           badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk")
           package_line=$(printf '%s\n' "$badging" | grep -m1 '^package:')
-          if [[ "$package_line" != *"name='com.awisogera.votingpostermaker.web'"* ||
-                "$package_line" != *"versionCode='2'"* ||
-                "$package_line" != *"versionName='1.0.1'"* ]]; then
+          if [[ "$package_line" != *"name='com.awisogera.votingpostermaker'"* ||
+                "$package_line" != *"versionCode='15'"* ||
+                "$package_line" != *"versionName='10.5'"* ]]; then
             echo "::error::Unexpected Web APK package identity or version: $package_line"
             exit 1
           fi
@@ -154,16 +154,16 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: web-v1.0.1
+          tag_name: web-v1.0.2
           target_commitish: ${{ github.sha }}
           name: Voting Poster Maker Web 1.0.1
           body: |
             Signed Android APK for the website/referral distribution edition.
 
-            - Android package: `com.awisogera.votingpostermaker.web`
+            - Android package: `com.awisogera.votingpostermaker`
             - Version: `1.0.1`
             - Referral API: Cloudflare Workers
-            - This is a separate package from the Google Play Store edition.
+            - This uses the same Android package ID as the Google Play Store edition.
 
             Install only on Android devices, and verify the APK checksum when possible.
           draft: false
