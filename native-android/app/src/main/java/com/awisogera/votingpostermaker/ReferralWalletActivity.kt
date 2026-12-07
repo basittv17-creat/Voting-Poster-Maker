@@ -1,6 +1,7 @@
 package com.awisogera.votingpostermaker
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
@@ -21,6 +22,7 @@ class ReferralWalletActivity : Activity() {
     private lateinit var statusView: TextView
     private lateinit var shareButton: Button
     private lateinit var refreshButton: Button
+    private lateinit var withdrawButton: Button
     private var referralCodeInput: EditText? = null
     private var applyReferralButton: Button? = null
     private var snapshot: ReferralWalletSnapshot? = null
@@ -131,12 +133,33 @@ class ReferralWalletActivity : Activity() {
         }
         root.addView(statusView)
 
+        root.addView(TextView(this).apply {
+            text = getString(R.string.share_earn_explainer)
+            textSize = 14f
+            setTextColor(0xff51465f.toInt())
+            setPadding(0, dp(18), 0, dp(8))
+        })
+
         shareButton = Button(this).apply {
-            text = getString(R.string.share_referral_link)
+            text = getString(R.string.share_and_earn)
             isEnabled = false
             setOnClickListener { shareReferralLink() }
         }
         root.addView(shareButton)
+
+        root.addView(TextView(this).apply {
+            text = getString(R.string.poster_share_reward_note)
+            textSize = 13f
+            setTextColor(0xff62596f.toInt())
+            setPadding(0, dp(8), 0, dp(12))
+        })
+
+        withdrawButton = Button(this).apply {
+            text = getString(R.string.withdraw_your_payment)
+            isEnabled = false
+            setOnClickListener { showWithdrawalInformation() }
+        }
+        root.addView(withdrawButton)
 
         refreshButton = Button(this).apply {
             text = getString(R.string.wallet_refresh)
@@ -213,6 +236,11 @@ class ReferralWalletActivity : Activity() {
     private fun showSnapshot(value: ReferralWalletSnapshot) {
         snapshot = value
         balanceView.text = getString(R.string.wallet_coins, value.balance)
+        withdrawButton.isEnabled = value.balance >= 10_000
+        withdrawButton.text = getString(
+            if (value.balance >= 10_000) R.string.withdraw_your_payment
+            else R.string.withdraw_locked
+        )
         codeView.text = value.referralCode.ifBlank { "—" }
         linkView.text = value.referralUrl ?: getString(R.string.wallet_no_link)
         shareButton.isEnabled = !value.referralUrl.isNullOrBlank()
@@ -221,6 +249,16 @@ class ReferralWalletActivity : Activity() {
             "pending" -> getString(R.string.wallet_referrer_pending)
             else -> ""
         }
+    }
+
+    private fun showWithdrawalInformation() {
+        val current = snapshot?.balance ?: 0
+        if (current < 10_000) return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.withdraw_your_payment)
+            .setMessage(getString(R.string.withdrawal_process_message, current))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun showError(error: Throwable) {
