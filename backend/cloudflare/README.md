@@ -29,7 +29,7 @@ From this directory, with Wrangler authenticated to the intended Cloudflare acco
 npx wrangler deploy
 ```
 
-The APK URL is configured through `APK_DOWNLOAD_URL` in `wrangler.toml`. Publish a **signed** web APK as the GitHub Release asset named `Voting-Poster-Maker-web.apk` before sharing the download page. Do not distribute an unsigned CI artifact.
+The APK URL is configured through `APK_DOWNLOAD_URL` in `wrangler.toml` and points to the signed GitHub Release asset `web-v1.0.0/Voting-Poster-Maker-web.apk`. The Web APK is a separate Android package (`com.awisogera.votingpostermaker.web`), signed with the project's verified release certificate. Do not distribute unsigned CI artifacts. The public landing page is `https://voting-poster-referrals.votingpostermaker.workers.dev/download`.
 
 ## Routes
 
