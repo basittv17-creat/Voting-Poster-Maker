@@ -1,0 +1,173 @@
+name: Web APK signed release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/samsung-referral-wallet]
+    paths:
+      - 'native-android/**'
+      - '.github/workflows/web-apk-release.yml'
+
+concurrency:
+  group: web-apk-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  signed-web-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native-android
+    env:
+      REFERRAL_API_BASE_URL: https://voting-poster-referrals.votingpostermaker.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+      - name: Prepare signing file securely
+        env:
+          STORE_FILE_BASE64: ${{ secrets.STORE_FILE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in STORE_FILE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            printf '::error::Missing required GitHub Actions signing secret: %s\n' "${missing[@]}"
+            exit 1
+          fi
+          umask 077
+          signing_dir=$(mktemp -d "$RUNNER_TEMP/vpm-web-signing.XXXXXXXX")
+          trap 'rm -rf "$signing_dir"' EXIT
+          export VPM_RELEASE_SIGNING_FILE="$signing_dir/signing.properties"
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          required = ("STORE_FILE_BASE64", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+          for name in required:
+              if not os.environ.get(name):
+                  raise SystemExit(f"Missing required signing secret: {name}")
+
+          signing_path = Path(os.environ["VPM_RELEASE_SIGNING_FILE"])
+          try:
+              payload = base64.b64decode("".join(os.environ["STORE_FILE_BASE64"].split()), validate=True)
+          except ValueError:
+              raise SystemExit("STORE_FILE_BASE64 is not valid base64") from None
+          if not payload:
+              raise SystemExit("The decoded signing file is empty")
+          signing_path.with_name("release.jks").write_bytes(payload)
+
+          def property_value(value):
+              encoded = value.encode("utf-16-be")
+              return "".join("\\u" + encoded[i:i + 2].hex() for i in range(0, len(encoded), 2))
+
+          aliases = {
+              "storePassword": "STORE_PASSWORD",
+              "keyAlias": "KEY_ALIAS",
+              "keyPassword": "KEY_PASSWORD",
+          }
+          properties = ["storeFile=release.jks"]
+          properties.extend(f"{key}={property_value(os.environ[name])}" for key, name in aliases.items())
+          signing_path.write_text("\n".join(properties) + "\n", encoding="ascii")
+          PY
+          unset STORE_FILE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          ./gradlew --no-daemon :app:assembleWebRelease "-PreferralApiBaseUrl=$REFERRAL_API_BASE_URL"
+      - name: Verify signed Web APK
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/web/release/app-web-release.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/web-apk-signature.txt"
+          expected=F8151D6305F29467B2EBD4F76FDF7FB22E2292D3DBA67C1F8ADEB5DD7DC76629
+          actual=$(awk -F ': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' "$RUNNER_TEMP/web-apk-signature.txt" | tr -d '\r' | tr '[:lower:]' '[:upper:]')
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Web APK does not match the previously verified release signing certificate."
+            exit 1
+          fi
+          echo "Release signature verified."
+          badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk")
+          package_line=$(printf '%s\n' "$badging" | grep -m1 '^package:')
+          if [[ "$package_line" != *"name='com.awisogera.votingpostermaker.web'"* ||
+                "$package_line" != *"versionCode='1'"* ||
+                "$package_line" != *"versionName='1.0.0'"* ]]; then
+            echo "::error::Unexpected Web APK package identity or version: $package_line"
+            exit 1
+          fi
+          target_line=$(printf '%s\n' "$badging" | grep -m1 '^targetSdkVersion:')
+          if [[ "$target_line" != "targetSdkVersion:'36'" ]]; then
+            echo "::error::Web APK must target API 36; found: $target_line"
+            exit 1
+          fi
+          permission_report=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk")
+          if ! grep -Fq 'android.permission.INTERNET' <<< "$permission_report"; then
+            echo "::error::Web APK is missing INTERNET permission."
+            exit 1
+          fi
+          for permission in \
+            android.permission.READ_EXTERNAL_STORAGE \
+            android.permission.WRITE_EXTERNAL_STORAGE \
+            android.permission.READ_MEDIA_IMAGES \
+            android.permission.READ_MEDIA_VIDEO \
+            android.permission.READ_MEDIA_VISUAL_USER_SELECTED \
+            android.permission.MANAGE_EXTERNAL_STORAGE \
+            android.permission.CAMERA \
+            android.permission.RECORD_AUDIO \
+            android.permission.ACCESS_FINE_LOCATION \
+            android.permission.ACCESS_COARSE_LOCATION; do
+            if grep -Fq "$permission" <<< "$permission_report"; then
+              echo "::error::Unexpected broad permission in Web APK: $permission"
+              exit 1
+            fi
+          done
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$apk"
+          bash scripts/check-16kb-alignment.sh "$apk"
+          mkdir -p dist
+          cp "$apk" dist/Voting-Poster-Maker-web.apk
+          sha256sum dist/Voting-Poster-Maker-web.apk > dist/Voting-Poster-Maker-web.apk.sha256
+          cat dist/Voting-Poster-Maker-web.apk.sha256
+          echo "Signed APK package, certificate, permissions and alignment checks passed."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voting-poster-maker-web-signed-apk
+          if-no-files-found: error
+          path: |
+            native-android/dist/Voting-Poster-Maker-web.apk
+            native-android/dist/Voting-Poster-Maker-web.apk.sha256
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: web-v1.0.0
+          target_commitish: ${{ github.sha }}
+          name: Voting Poster Maker Web 1.0.0
+          body: |
+            Signed Android APK for the website/referral distribution edition.
+
+            - Android package: `com.awisogera.votingpostermaker.web`
+            - Version: `1.0.0`
+            - Referral API: Cloudflare Workers
+            - This is a separate package from the Google Play Store edition.
+
+            Install only on Android devices, and verify the APK checksum when possible.
+          draft: false
+          prerelease: false
+          files: |
+            native-android/dist/Voting-Poster-Maker-web.apk
+            native-android/dist/Voting-Poster-Maker-web.apk.sha256
