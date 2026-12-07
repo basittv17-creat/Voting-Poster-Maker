@@ -111,7 +111,7 @@ class ReferralWalletActivity : Activity() {
             })
             referralCodeInput = EditText(this).apply {
                 hint = getString(R.string.web_referral_code_hint)
-                singleLine = true
+                setSingleLine(true)
                 setTextColor(0xff24163a.toInt())
                 filters = arrayOf(android.text.InputFilter.LengthFilter(12))
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
