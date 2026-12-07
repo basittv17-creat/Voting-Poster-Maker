@@ -30,8 +30,8 @@ jobs:
         run: ./gradlew --no-daemon lintPlayRelease lintSamsungRelease testPlayReleaseUnitTest testSamsungReleaseUnitTest assemblePlayRelease bundlePlayRelease assembleSamsungRelease bundleSamsungRelease assembleSamsungDebug
       - name: Measure unsigned artifacts
         run: |
-          wc -c app/build/outputs/apk/play/release/* app/build/outputs/bundle/playRelease/*.aab \
-            app/build/outputs/apk/samsung/release/* app/build/outputs/bundle/samsungRelease/*.aab \
+          wc -c app/build/outputs/apk/play/release/*-unsigned.apk app/build/outputs/bundle/playRelease/*.aab \
+            app/build/outputs/apk/samsung/release/*-unsigned.apk app/build/outputs/bundle/samsungRelease/*.aab \
             app/build/outputs/apk/samsung/debug/*.apk
           aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
           "$aapt" dump badging app/build/outputs/apk/play/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
