@@ -392,7 +392,16 @@ var index_default = {
       if (url.pathname === "/apk/latest" && (request.method === "GET" || request.method === "HEAD")) return downloadApk(request, env);
       if (url.pathname === "/v1/attribute" && request.method === "POST") return attributeWebReferral(request, env, configuredOrigin);
       if (url.pathname === "/health" && request.method === "GET") {
-        return json({ ok: true, service: "voting-poster-referrals", version: 1 }, 200, configuredOrigin);
+        const database = await env.DB.prepare("SELECT 1 AS ok").first();
+        if (database?.ok !== 1) {
+          return json({ ok: false, service: "voting-poster-referrals", database: "unavailable" }, 503, configuredOrigin);
+        }
+        return json({
+          ok: true,
+          service: "voting-poster-referrals",
+          version: 1,
+          database: "connected"
+        }, 200, configuredOrigin);
       }
       if (url.pathname === "/v1/register" && request.method === "POST") {
         return register(request, env, configuredOrigin);
