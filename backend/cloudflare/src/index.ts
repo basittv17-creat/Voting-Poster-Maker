@@ -301,8 +301,12 @@ async function attributeWebReferral(request: Request, env: Env, origin: string):
     `SELECT i.installation_id, i.referral_code, w.balance
        FROM installations i JOIN wallets w ON w.installation_id = i.installation_id
       WHERE i.installation_id = ? AND i.device_key = ?`,
-  ).bind(body.installationId, body.deviceKey).first<WalletRow>();
+  ).bind(body.installationId, body.deviceKey).first<WalletRow & { created_at: number }>();
   if (!referred) return json({ ok: false, error: "wallet_not_found" }, 404, origin);
+  const registrationAge = Math.floor(now.getTime() / 1000) - referred.created_at;
+  if (registrationAge < 0 || registrationAge > 7 * 24 * 60 * 60) {
+    return json({ ok: false, error: "referral_window_expired" }, 410, origin);
+  }
 
   const owner = await env.DB.prepare(
     "SELECT installation_id FROM installations WHERE referral_code = ?",
@@ -379,7 +383,7 @@ function downloadPage(request: Request): Response {
   const referralLine = code
     ? `<section class="code"><p>Your referral code</p><strong>${code}</strong><p>Copy this code. After installing the app, open Referral Wallet and enter this code to credit the inviter.</p></section>`
     : "<p>Install the app from the download button below.</p>";
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5b21b6"><title>Voting Poster Maker</title><style>body{font:16px system-ui,sans-serif;margin:0;background:#f7f3ff;color:#24163a}.wrap{max-width:520px;margin:8vh auto;padding:24px}.card{background:white;border-radius:22px;padding:28px;box-shadow:0 8px 30px #24163a12}h1{margin-top:0;color:#5420a8}.btn{display:block;text-align:center;background:#6424c6;color:white;text-decoration:none;padding:16px;border-radius:14px;font-weight:700;margin:24px 0}.code{background:#f0e8ff;border-radius:14px;padding:16px;text-align:center}.code strong{font-size:30px;letter-spacing:4px}.muted{color:#655b70;font-size:14px;line-height:1.5}</style><main class="wrap"><div class="card"><h1>Voting Poster Maker</h1><p>Create and edit voting posters on your Android phone.</p>${referralLine}<a class="btn" href="/apk/latest">Download Android APK</a><p class="muted">Android may ask you to allow installation from Chrome. Only continue if you trust this app. You can review the app's privacy policy before installing.</p><p class="muted">After installation, open the app and visit Menu → Referral Wallet. If you came through a referral link, enter the code shown above.</p></div></main></html>`;
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5b21b6"><title>Voting Poster Maker</title><style>body{font:16px system-ui,sans-serif;margin:0;background:#f7f3ff;color:#24163a}.wrap{max-width:520px;margin:8vh auto;padding:24px}.card{background:white;border-radius:22px;padding:28px;box-shadow:0 8px 30px #24163a12}h1{margin-top:0;color:#5420a8}.btn{display:block;text-align:center;background:#6424c6;color:white;text-decoration:none;padding:16px;border-radius:14px;font-weight:700;margin:24px 0}.code{background:#f0e8ff;border-radius:14px;padding:16px;text-align:center}.code strong{font-size:30px;letter-spacing:4px}.muted{color:#655b70;font-size:14px;line-height:1.5}</style><main class="wrap"><div class="card"><h1>Voting Poster Maker</h1><p>Create and edit voting posters on your Android phone.</p>${referralLine}<a class="btn" href="/apk/latest">Download Android APK</a><p class="muted">Android may ask you to allow installation from Chrome. Only continue if you trust this app. You can review the app's privacy policy before installing.</p><p class="muted">After installation, open the app and visit Menu → Referral Wallet. If you came through a referral link, enter the code shown above.</p><p class="muted"><a href="https://basittv17-creat.github.io/Voting-Poster-Maker/privacy-policy.html">Privacy Policy</a></p></div></main></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
 
