@@ -32,6 +32,7 @@
     <string name="wallet_privacy_note">ईमेल या पासवर्ड की ज़रूरत नहीं। वॉलेट के लिए ऐप की निजी इंस्टॉलेशन पहचान इस्तेमाल होती है।</string>
     <string name="wallet_referrer_pending">इंस्टॉल स्रोत की पुष्टि नहीं हो सकी, इसलिए रेफ़रल कॉइन्स नहीं दिए गए।</string>
     <string name="wallet_retry">फिर कोशिश करें</string>
+    <string name="wallet_referral_credited">रेफ़रल की पुष्टि हो गई है और भेजने वाले के कॉइन्स जोड़ दिए गए हैं।</string>
     <string name="language">भाषा</string>
     <string name="cancel">रद्द करें</string>
     <string name="close">बंद करें</string>
