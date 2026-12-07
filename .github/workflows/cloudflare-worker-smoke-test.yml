@@ -1,0 +1,53 @@
+name: Cloudflare Worker smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/samsung-referral-wallet]
+    paths:
+      - 'backend/cloudflare/**'
+      - '.github/workflows/cloudflare-worker-smoke-test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Worker health and D1 connection
+        run: |
+          set -euo pipefail
+          base="https://voting-poster-referrals.votingpostermaker.workers.dev"
+          apk="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.0/Voting-Poster-Maker-web.apk"
+          health=$(curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$base/health")
+          HEALTH_JSON="$health" python3 - <<'PY'
+          import json, os
+          data = json.loads(os.environ["HEALTH_JSON"])
+          assert data.get("ok") is True, data
+          assert data.get("service") == "voting-poster-referrals", data
+          assert data.get("database") == "connected", data
+          print("Worker health and D1 connectivity verified.")
+          PY
+      - name: Check referral landing page
+        run: |
+          set -euo pipefail
+          base="https://voting-poster-referrals.votingpostermaker.workers.dev"
+          page=$(curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$base/download?ref=ABCD2345")
+          grep -Fq "ABCD2345" <<< "$page"
+          grep -Fq "Download Android APK" <<< "$page"
+          echo "Referral code display and APK button verified."
+      - name: Check APK redirect and published asset
+        run: |
+          set -euo pipefail
+          base="https://voting-poster-referrals.votingpostermaker.workers.dev"
+          expected="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.0/Voting-Poster-Maker-web.apk"
+          headers=$(mktemp)
+          trap 'rm -f "$headers"' EXIT
+          status=$(curl --retry 3 --retry-delay 2 --retry-all-errors -sS -D "$headers" -o /dev/null -w '%{http_code}' "$base/apk/latest")
+          test "$status" = "302"
+          location=$(awk 'BEGIN{IGNORECASE=1} /^location:/{sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit}' "$headers")
+          test "$location" = "$expected"
+          asset_status=$(curl --retry 3 --retry-delay 2 --retry-all-errors -sS -L -o /dev/null -w '%{http_code}' "$expected")
+          test "$asset_status" = "200"
+          echo "Worker redirects to the published signed APK; GitHub asset returns HTTP 200."
