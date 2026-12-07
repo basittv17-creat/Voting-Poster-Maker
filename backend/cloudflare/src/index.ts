@@ -1,5 +1,7 @@
 export interface Env {
   DB: D1Database;
+  APK_BUCKET?: R2Bucket;
+  APK_OBJECT_KEY?: string;
   GALAXY_STORE_URL?: string;
   COINS_PER_REFERRAL?: string;
   ALLOWED_ORIGIN?: string;
@@ -13,6 +15,7 @@ type RegisterBody = {
   rawReferrer?: unknown;
   clickTimestampSeconds?: unknown;
   installBeginTimestampSeconds?: unknown;
+  referralCode?: unknown;
 };
 
 type WalletRow = {
@@ -81,7 +84,12 @@ function attributionIsPlausible(body: RegisterBody, nowSeconds: number): boolean
   return parseReferralCode(body.rawReferrer) !== null;
 }
 
-function referralUrl(env: Env, code: string): string | null {
+function referralUrl(env: Env, code: string, requestUrl: string, store: string): string | null {
+  if (store === "web") {
+    const url = new URL("/download", requestUrl);
+    url.searchParams.set("ref", code);
+    return url.toString();
+  }
   if (!env.GALAXY_STORE_URL || env.GALAXY_STORE_URL.includes("REPLACE_WITH")) return null;
   try {
     const url = new URL(env.GALAXY_STORE_URL);
@@ -139,7 +147,7 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
     return json({ ok: false, error: "invalid_json" }, 400, origin);
   }
 
-  if (!isUuid(body.installationId) || !isDeviceKey(body.deviceKey) || body.store !== "samsung") {
+  if (!isUuid(body.installationId) || !isDeviceKey(body.deviceKey) || !(body.store === "samsung" || body.store === "web")) {
     return json({ ok: false, error: "invalid_installation" }, 400, origin);
   }
 
@@ -195,7 +203,7 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
         WHERE i.installation_id = ? OR i.device_key = ? LIMIT 1`,
     ).bind(body.installationId, body.deviceKey).first<WalletRow>();
 
-    const codeFromStore = attributionIsPlausible(body, nowSeconds)
+    const codeFromStore = body.store === "samsung" && attributionIsPlausible(body, nowSeconds)
       ? parseReferralCode(body.rawReferrer)
       : null;
 
@@ -268,9 +276,128 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
     installationId: latest.installation_id,
     referralCode: latest.referral_code,
     balance: latest.balance,
-    referralUrl: referralUrl(env, latest.referral_code),
+    referralUrl: referralUrl(env, latest.referral_code, request.url, String(body.store)),
     referralStatus,
   }, 200, origin);
+}
+
+
+async function attributeWebReferral(request: Request, env: Env, origin: string): Promise<Response> {
+  let body: RegisterBody;
+  try { body = await request.json() as RegisterBody; }
+  catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
+
+  const code = typeof body.referralCode === "string" ? body.referralCode.trim().toUpperCase() : "";
+  if (body.store !== "web" || !isUuid(body.installationId) ||
+      !isDeviceKey(body.deviceKey) || !/^[A-Z2-9]{6,12}$/.test(code)) {
+    return json({ ok: false, error: "invalid_referral_code" }, 400, origin);
+  }
+
+  const now = new Date();
+  if (!await rateLimitRegister(request, env, now)) {
+    return json({ ok: false, error: "rate_limit_exceeded" }, 429, origin);
+  }
+  const referred = await env.DB.prepare(
+    `SELECT i.installation_id, i.referral_code, w.balance
+       FROM installations i JOIN wallets w ON w.installation_id = i.installation_id
+      WHERE i.installation_id = ? AND i.device_key = ?`,
+  ).bind(body.installationId, body.deviceKey).first<WalletRow>();
+  if (!referred) return json({ ok: false, error: "wallet_not_found" }, 404, origin);
+
+  const owner = await env.DB.prepare(
+    "SELECT installation_id FROM installations WHERE referral_code = ?",
+  ).bind(code).first<{ installation_id: string }>();
+  if (!owner || owner.installation_id === referred.installation_id) {
+    return json({ ok: false, error: "referral_code_not_found_or_self" }, 404, origin);
+  }
+
+  const previous = await env.DB.prepare(
+    "SELECT status FROM referral_events WHERE referred_installation_id = ?",
+  ).bind(referred.installation_id).first<{ status: string }>();
+  let status = previous?.status ?? "rejected";
+  if (!previous) {
+    const coins = Math.max(1, Math.min(10_000, Number(env.COINS_PER_REFERRAL) || 100));
+    const eventId = crypto.randomUUID();
+    const transactionId = crypto.randomUUID();
+    const nowSeconds = Math.floor(now.getTime() / 1000);
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO referral_events(
+           id, referrer_installation_id, referred_installation_id, referrer_code,
+           coins, status, created_at
+         )
+         SELECT ?, owner.installation_id, ?, owner.referral_code, ?, 'pending', ?
+           FROM installations owner
+          WHERE owner.referral_code = ? AND owner.installation_id <> ?
+            AND EXISTS(SELECT 1 FROM installations referred WHERE referred.installation_id = ?)
+            AND NOT EXISTS(SELECT 1 FROM referral_events prior WHERE prior.referred_installation_id = ?)`,
+      ).bind(eventId, referred.installation_id, coins, nowSeconds, code,
+        referred.installation_id, referred.installation_id, referred.installation_id),
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO coin_transactions(
+           id, installation_id, delta, reason, referral_event_id, created_at
+         )
+         SELECT ?, referrer_installation_id, coins, 'web_referral_attributed', id, ?
+           FROM referral_events WHERE id = ? AND status = 'pending'`,
+      ).bind(transactionId, nowSeconds, eventId),
+      env.DB.prepare(
+        `UPDATE wallets SET balance = balance + (
+           SELECT coins FROM referral_events WHERE id = ? AND status = 'pending'
+         ), updated_at = ?
+         WHERE installation_id = (
+           SELECT referrer_installation_id FROM referral_events WHERE id = ? AND status = 'pending'
+         ) AND EXISTS(SELECT 1 FROM coin_transactions WHERE referral_event_id = ?)`,
+      ).bind(eventId, nowSeconds, eventId, eventId),
+      env.DB.prepare(
+        `UPDATE referral_events SET status = 'credited', credited_at = ?
+         WHERE id = ? AND status = 'pending'
+           AND EXISTS(SELECT 1 FROM coin_transactions WHERE referral_event_id = ?)`,
+      ).bind(nowSeconds, eventId, eventId),
+    ]);
+    const event = await env.DB.prepare(
+      "SELECT status FROM referral_events WHERE referred_installation_id = ?",
+    ).bind(referred.installation_id).first<{ status: string }>();
+    status = event?.status ?? "rejected";
+  }
+
+  const latest = await getWallet(env, referred.installation_id);
+  if (!latest) return json({ ok: false, error: "wallet_unavailable" }, 503, origin);
+  return json({
+    ok: true,
+    installationId: latest.installation_id,
+    referralCode: latest.referral_code,
+    balance: latest.balance,
+    referralUrl: referralUrl(env, latest.referral_code, request.url, "web"),
+    referralStatus: status,
+  }, 200, origin);
+}
+
+function downloadPage(request: Request): Response {
+  const url = new URL(request.url);
+  const rawCode = url.searchParams.get("ref") || "";
+  const code = /^[A-Z2-9]{6,12}$/i.test(rawCode) ? rawCode.toUpperCase() : "";
+  const referralLine = code
+    ? `<section class="code"><p>Your referral code</p><strong>${code}</strong><p>Copy this code. After installing the app, open Referral Wallet and enter this code to credit the inviter.</p></section>`
+    : "<p>Install the app from the download button below.</p>";
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5b21b6"><title>Voting Poster Maker</title><style>body{font:16px system-ui,sans-serif;margin:0;background:#f7f3ff;color:#24163a}.wrap{max-width:520px;margin:8vh auto;padding:24px}.card{background:white;border-radius:22px;padding:28px;box-shadow:0 8px 30px #24163a12}h1{margin-top:0;color:#5420a8}.btn{display:block;text-align:center;background:#6424c6;color:white;text-decoration:none;padding:16px;border-radius:14px;font-weight:700;margin:24px 0}.code{background:#f0e8ff;border-radius:14px;padding:16px;text-align:center}.code strong{font-size:30px;letter-spacing:4px}.muted{color:#655b70;font-size:14px;line-height:1.5}</style><main class="wrap"><div class="card"><h1>Voting Poster Maker</h1><p>Create and edit voting posters on your Android phone.</p>${referralLine}<a class="btn" href="/apk/latest">Download Android APK</a><p class="muted">Android may ask you to allow installation from Chrome. Only continue if you trust this app. You can review the app's privacy policy before installing.</p><p class="muted">After installation, open the app and visit Menu → Referral Wallet. If you came through a referral link, enter the code shown above.</p></div></main></html>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+}
+
+async function downloadApk(request: Request, env: Env): Promise<Response> {
+  if (!env.APK_BUCKET) return new Response("APK storage is not configured yet.", { status: 503 });
+  const key = env.APK_OBJECT_KEY || "voting-poster-maker-latest.apk";
+  const object = await env.APK_BUCKET.get(key);
+  if (!object) return new Response("APK is not uploaded yet.", { status: 404 });
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("content-type", "application/vnd.android.package-archive");
+  headers.set("content-disposition", 'attachment; filename="Voting-Poster-Maker.apk"');
+  headers.set("cache-control", "public, max-age=300");
+  headers.set("x-content-type-options", "nosniff");
+  if (object.httpEtag) headers.set("etag", object.httpEtag);
+  return new Response(request.method === "HEAD" ? null : object.body, {
+    status: 200, headers,
+  });
 }
 
 async function getWalletRoute(request: Request, env: Env, url: URL, origin: string): Promise<Response> {
@@ -292,7 +419,7 @@ async function getWalletRoute(request: Request, env: Env, url: URL, origin: stri
     installationId: wallet.installation_id,
     referralCode: wallet.referral_code,
     balance: wallet.balance,
-    referralUrl: referralUrl(env, wallet.referral_code),
+    referralUrl: referralUrl(env, wallet.referral_code, request.url, request.headers.get("X-App-Store") || "samsung"),
     referralStatus: "refreshed",
   }, 200, origin);
 }
@@ -304,6 +431,9 @@ export default {
 
     const url = new URL(request.url);
     try {
+      if (url.pathname === "/download" && request.method === "GET") return downloadPage(request);
+      if (url.pathname === "/apk/latest" && (request.method === "GET" || request.method === "HEAD")) return downloadApk(request, env);
+      if (url.pathname === "/v1/attribute" && request.method === "POST") return attributeWebReferral(request, env, configuredOrigin);
       if (url.pathname === "/health" && request.method === "GET") {
         return json({ ok: true, service: "voting-poster-referrals", version: 1 }, 200, configuredOrigin);
       }
