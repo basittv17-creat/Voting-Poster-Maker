@@ -18,8 +18,9 @@ android {
         applicationId = "com.awisogera.votingpostermaker"
         minSdk = 24
         targetSdk = 36
-        // Keep the existing Play identity/version unchanged. The Samsung flavor
-        // has a separate package ID and independent version track below.
+        // Play and Web use the same application ID so the signed Web build can update
+        // the installed app. Keep Web versionCode above the current Play version. Samsung
+        // remains a separate store-specific package.
         versionCode = 14
         versionName = "10.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -54,9 +55,8 @@ android {
         }
         create("web") {
             dimension = "distribution"
-            applicationIdSuffix = ".web"
-            versionCode = 2
-            versionName = "1.0.1"
+            versionCode = 15
+            versionName = "10.5"
             buildConfigField("String", "DISTRIBUTION_STORE", "\"web\"")
         }
     }
