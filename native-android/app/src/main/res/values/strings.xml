@@ -20,6 +20,12 @@
     <string name="withdraw_coins_locked">Withdraw Coins · Unlock at 10,000</string>
     <string name="withdraw_coins_ready">Withdraw Coins</string>
     <string name="wallet_title">Referral &amp; Coins</string>
+    <string name="share_and_earn">Share and Earn</string>
+    <string name="share_earn_explainer">Share your referral link. When a new person installs the app using your link and opens it for the first time, you earn 100 coins.</string>
+    <string name="poster_share_reward_note">Poster sharing reward: 10 coins per verified share. Share verification is not active yet, so poster shares are not credited at this time.</string>
+    <string name="withdraw_your_payment">Withdraw your payment</string>
+    <string name="withdraw_locked">Withdraw · Unlock at 10,000 coins</string>
+    <string name="withdrawal_process_message">Your balance is %1$d coins. The minimum withdrawal is 10,000 coins. Once you reach the minimum, you can request a payout. Payment-method selection and payout processing are not connected yet; no payment details are collected in this version.</string>
     <string name="wallet_loading">Loading your wallet…</string>
     <string name="wallet_balance">Your balance</string>
     <string name="wallet_coins">%1$d Coins</string>
