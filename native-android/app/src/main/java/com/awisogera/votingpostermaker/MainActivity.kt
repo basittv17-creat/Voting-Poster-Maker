@@ -136,8 +136,13 @@ class MainActivity : Activity() {
     }
 
     private fun buildLayout() {
-        // Draw the app window edge-to-edge on Android 15+ and on older supported versions.
-        WindowCompat.enableEdgeToEdge(window)
+        // Draw edge-to-edge on Android 15+ and earlier supported versions.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
+        }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
