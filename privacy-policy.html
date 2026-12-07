@@ -7,33 +7,35 @@
 </head>
 <body>
 <h1>Privacy Policy for Voting Poster Maker</h1>
-<p>Last updated: December 3, 2026</p>
+<p>Last updated: December 7, 2026</p>
 
-<p>Voting Poster Maker helps users create and edit two-candidate voting posters. This policy describes the native Android version.</p>
+<p>Voting Poster Maker lets users create and edit two-candidate voting posters. This policy describes the native Android app.</p>
 
-<h2>Data Collection and Sharing</h2>
-<p>The native Android app is designed to work offline. It does not request the Android Internet permission and does not collect or transmit personal or sensitive user data to the developer. It does not operate user accounts or use advertising or analytics services.</p>
+<h2>Information You Choose and Store in the App</h2>
+<p>You select photos and other files using Android's system Photo Picker or document picker. The app copies selected files into app-private storage and saves your editable poster design on your device. Poster names, text, photos and editing choices are used to create your design. The app does not upload these photos, poster designs or their contents to the developer.</p>
+<p>App-private files are removed when you clear the app's storage or uninstall the app. Temporary poster exports are kept in the app's cache for sharing and are cleaned up by the app. Posters you save to your gallery are separate files; you can delete them using your device's gallery or file manager.</p>
 
-<h2>Photos, Files and Saved Designs</h2>
-<p>Users choose photos and other files through Android's system Photo Picker or document picker. The app copies selected files into app-private storage and saves the current editable design on the device. These files remain on the device and are not uploaded by the app. App-private data is removed when the user clears the app's storage or uninstalls the app. Exported gallery files are separate and can be deleted by the user from the device gallery.</p>
+<h2>Image Processing and Google ML Kit</h2>
+<p>Poster rendering and background removal are performed on your device. The background-removal feature uses Google's ML Kit Subject Segmentation SDK. The image you select and the segmentation result are processed on-device; ML Kit states that it does not send this image input or result to Google servers.</p>
+<p>The ML Kit model is provided and downloaded or updated through Google Play services. Google ML Kit may contact Google servers to obtain models, updates and device compatibility information. The ML Kit SDK may also send diagnostic and usage metrics to Google, such as device and Android information, app package and version, per-installation or device identifiers, feature configuration and version, image input/output size, performance measurements, event types and error codes. Google says these metrics are encrypted in transit and are used to maintain, troubleshoot and improve ML Kit services. These SDK metrics are separate from the photos and poster content processed on your device. See Google's <a href="https://developers.google.com/ml-kit/terms">ML Kit Terms &amp; Privacy</a> and <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit data disclosure</a>.</p>
 
-<h2>On-Device Image Processing</h2>
-<p>Background removal and poster rendering are performed on the device using the app's local image-processing components and an on-device model downloaded through Google Play services. Selected photos are not sent to the developer for processing.</p>
+<h2>Network Access</h2>
+<p>The app's Android manifest does not request the Android Internet permission. However, Google Play services is a separate Android service and may use its own network access to download or update the ML Kit model and to support the SDK diagnostics described above. The app's poster editing, rendering and saving features are designed to work on-device; background removal may need the model to be available first.</p>
 
-<h2>Export and Sharing</h2>
-<p>Posters are saved to the device gallery only when the user chooses to save them. If the user chooses Share, Android passes the selected poster to the app or recipient chosen by the user. The recipient's own privacy policy and practices then apply.</p>
+<h2>Saving and Sharing Posters</h2>
+<p>Posters are saved to your device gallery only when you choose to save them. If you choose Share, Android sends the selected poster image and a short app-attribution message containing the Voting Poster Maker Google Play download link to the app or recipient you choose. The recipient app receives the content you choose to share and handles it under its own privacy policy and practices. Sharing is initiated by you.</p>
 
 <h2>Permissions</h2>
-<p>The native app uses Android's Photo Picker, document picker and MediaStore flows. It does not request broad photo or storage access, Internet, camera, microphone, contacts or location permissions.</p>
+<p>The app uses Android's Photo Picker, document picker, app-private storage, MediaStore and Android's system sharing interface. The app does not request broad photo or storage access, camera, microphone, contacts or location permissions. It does not request the Android Internet permission; Google Play services may independently access the network as explained above.</p>
 
-<h2>Advertising, Analytics and Accounts</h2>
-<p>The native app does not include advertising, analytics, in-app purchases or account sign-in.</p>
+<h2>Advertising, Accounts and Developer Analytics</h2>
+<p>The app does not provide user accounts, advertising, in-app purchases or developer-operated analytics. This does not disable the Google ML Kit SDK diagnostics described in the Image Processing section.</p>
 
 <h2>Children's Privacy</h2>
-<p>The app does not knowingly collect personal information from children.</p>
+<p>The app does not knowingly collect personal information directly from children. The Google ML Kit service diagnostics described above may be generated when the feature is used, regardless of the user's age.</p>
 
 <h2>Changes to This Policy</h2>
-<p>This policy may be updated if the app's features or data practices change. The latest version will be made available with the app's privacy information.</p>
+<p>This policy may be updated when app features, SDKs or data practices change. The latest version will be made available at this page and through the app's privacy information.</p>
 
 <h2>Contact</h2>
 <p>For privacy questions, use the developer contact information shown on the Voting Poster Maker Google Play listing.</p>
