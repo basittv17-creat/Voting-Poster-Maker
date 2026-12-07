@@ -29,6 +29,17 @@ jobs:
           assert data.get("database") == "connected", data
           print("Worker health and D1 connectivity verified.")
           PY
+      - name: Check poster reward endpoint validation without changing wallet data
+        run: |
+          set -euo pipefail
+          base="https://voting-poster-referrals.votingpostermaker.workers.dev"
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          status=$(curl -sS -o "$response" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$base/v1/poster-share")
+          test "$status" = "400"
+          grep -Fq '"error":"invalid_share_reward"' "$response"
+          echo "Poster-share reward endpoint is deployed and rejects incomplete requests without modifying wallet balances."
+
       - name: Check referral landing page
         run: |
           set -euo pipefail
