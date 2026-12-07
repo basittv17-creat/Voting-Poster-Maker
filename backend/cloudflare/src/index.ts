@@ -298,7 +298,7 @@ async function attributeWebReferral(request: Request, env: Env, origin: string):
     return json({ ok: false, error: "rate_limit_exceeded" }, 429, origin);
   }
   const referred = await env.DB.prepare(
-    `SELECT i.installation_id, i.referral_code, w.balance
+    `SELECT i.installation_id, i.referral_code, w.balance, i.created_at
        FROM installations i JOIN wallets w ON w.installation_id = i.installation_id
       WHERE i.installation_id = ? AND i.device_key = ?`,
   ).bind(body.installationId, body.deviceKey).first<WalletRow & { created_at: number }>();
