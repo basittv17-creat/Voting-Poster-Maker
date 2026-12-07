@@ -37,6 +37,7 @@ jobs:
           aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
           "$aapt" dump badging app/build/outputs/apk/play/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
           "$aapt" dump badging app/build/outputs/apk/samsung/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
+          "$aapt" dump badging app/build/outputs/apk/web/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-native-release-and-test-results
@@ -52,6 +53,7 @@ jobs:
             native-android/app/build/reports/lint-results-*.html
             native-android/app/build/test-results/testPlayReleaseUnitTest/*.xml
             native-android/app/build/test-results/testSamsungReleaseUnitTest/*.xml
+            native-android/app/build/test-results/testWebReleaseUnitTest/*.xml
 
   device-tests:
     runs-on: ubuntu-latest
