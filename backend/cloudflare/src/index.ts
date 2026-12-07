@@ -528,7 +528,10 @@ export default {
       if (url.pathname === "/v1/register" && request.method === "POST") {
         return register(request, env, configuredOrigin);
       }
-      if (url.pathname === "/v1/poster-share" && request.method === "POST") {\n        return posterShareReward(request, env, configuredOrigin);\n      }\n      if (url.pathname === "/v1/wallet" && request.method === "GET") {
+      if (url.pathname === "/v1/poster-share" && request.method === "POST") {
+        return posterShareReward(request, env, configuredOrigin);
+      }
+      if (url.pathname === "/v1/wallet" && request.method === "GET") {
         return getWalletRoute(request, env, url, configuredOrigin);
       }
       return json({ ok: false, error: "not_found" }, 404, configuredOrigin);
