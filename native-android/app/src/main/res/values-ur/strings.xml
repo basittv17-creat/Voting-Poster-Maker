@@ -163,4 +163,13 @@
     <string name="privacy_policy">رازداری کی پالیسی</string>
     <string name="privacy_policy_unavailable">رازداری کی پالیسی نہیں کھل سکی۔ براہِ کرم بعد میں دوبارہ کوشش کریں۔</string>
     <string name="poster_share_message">یہ پوسٹر Voting Poster Maker ایپ سے بنایا گیا ہے۔ ایپ Google Play Store سے ڈاؤن لوڈ کریں: %1$s</string>
+    <string name="model_checking">بیک گراؤنڈ ریموور کی دستیابی چیک ہو رہی ہے…</string>
+    <string name="model_downloading">بیک گراؤنڈ ریموور ڈاؤن لوڈ ہو رہا ہے۔ براہِ کرم ایپ کھلی رکھیں…</string>
+    <string name="model_downloading_percent">بیک گراؤنڈ ریموور ڈاؤن لوڈ ہو رہا ہے: %1$d%%</string>
+    <string name="model_download_paused">ڈاؤن لوڈ رُک گیا ہے۔ انٹرنیٹ کنکشن کا انتظار ہے…</string>
+    <string name="model_installing">بیک گراؤنڈ ریموور انسٹال ہو رہا ہے…</string>
+    <string name="model_installed_processing">بیک گراؤنڈ ریموور ڈاؤن لوڈ ہو گیا ہے۔ تصویر پر کام ہو رہا ہے…</string>
+    <string name="model_no_internet">آپ کا موبائل انٹرنیٹ سے کنیکٹ نہیں ہے، اس لیے بیک گراؤنڈ ریموور ڈاؤن لوڈ نہیں ہو سکا۔ وائی فائی یا موبائل ڈیٹا آن کر کے دوبارہ کوشش کریں۔ اگر ماڈل پہلے ڈاؤن لوڈ ہو چکا ہے تو یہ آف لائن بھی کام کر سکتا ہے۔</string>
+    <string name="model_download_failed">بیک گراؤنڈ ریموور ڈاؤن لوڈ نہیں ہو سکا۔ Google Play services، انٹرنیٹ کنکشن اور موبائل کی خالی اسٹوریج چیک کر کے دوبارہ کوشش کریں۔</string>
+    <string name="model_ready">بیک گراؤنڈ ریموور مکمل ڈاؤن لوڈ ہو گیا ہے اور کام کر رہا ہے۔ ماڈل آپ کے موبائل میں محفوظ ہے اور آف لائن بھی استعمال ہو سکتا ہے۔</string>
 </resources>
