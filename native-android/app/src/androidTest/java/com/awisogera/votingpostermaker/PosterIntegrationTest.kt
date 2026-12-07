@@ -118,10 +118,12 @@ class PosterIntegrationTest {
             instrumentation.runOnMainSync {
                 val content = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
                 val editor = content.getChildAt(0) as LinearLayout
-                val toolbar = editor.getChildAt(editor.childCount - 1) as LinearLayout
-                assertEquals(5, toolbar.childCount)
+                val toolbarScroll = editor.getChildAt(editor.childCount - 1) as android.widget.HorizontalScrollView
+                val toolbar = toolbarScroll.getChildAt(0) as LinearLayout
+                assertEquals(7, toolbar.childCount)
                 val expected = listOf(R.string.a_photo, R.string.b_photo, R.string.templates,
-                    R.string.background_remover, R.string.text).map(activity::getString)
+                    R.string.background_remover, R.string.text, R.string.switch_pictures,
+                    R.string.switch_names).map(activity::getString)
                 assertEquals(expected, (0 until toolbar.childCount).map { toolbar.getChildAt(it).contentDescription })
                 assertFalse(activity.isFinishing)
             }
@@ -257,6 +259,10 @@ class PosterIntegrationTest {
         PosterFiles(context).save(EditorState())
         val activity = startEditorWithoutSkippingTutorial()
         try {
+            val automation = instrumentation.uiAutomation
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            }
             val welcome = activity.getString(R.string.tutorial_welcome_title)
             awaitDialogText(welcome)
             val skip = activity.getString(R.string.tutorial_skip)
@@ -317,7 +323,8 @@ class PosterIntegrationTest {
 
     private fun toolbar(activity: Activity): LinearLayout {
         val editor = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout
-        return editor.getChildAt(editor.childCount - 1) as LinearLayout
+        val scroll = editor.getChildAt(editor.childCount - 1) as android.widget.HorizontalScrollView
+        return scroll.getChildAt(0) as LinearLayout
     }
 
     private fun canvas(activity: Activity): PosterCanvasView {
