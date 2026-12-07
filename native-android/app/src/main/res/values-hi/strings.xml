@@ -16,6 +16,9 @@
     <string name="candidate_b">उम्मीदवार B</string>
     <string name="share_app">ऐप शेयर करें</string>
     <string name="referral_wallet">रेफ़रल और वॉलेट</string>
+    <string name="coin_palace_title">कॉइन पैलेस</string>
+    <string name="withdraw_coins_locked">10,000 कॉइन्स पर खुलेगा</string>
+    <string name="withdraw_coins_ready">कॉइन्स निकालें</string>
     <string name="wallet_title">रेफ़रल और कॉइन्स</string>
     <string name="wallet_loading">आपका वॉलेट लोड हो रहा है…</string>
     <string name="wallet_balance">आपका बैलेंस</string>
