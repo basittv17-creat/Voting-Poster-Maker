@@ -154,14 +154,14 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: web-v1.0.2
+          tag_name: web-v1.0.3
           target_commitish: ${{ github.sha }}
-          name: Voting Poster Maker Web 1.0.1
+          name: Voting Poster Maker Web 10.5
           body: |
             Signed Android APK for the website/referral distribution edition.
 
             - Android package: `com.awisogera.votingpostermaker`
-            - Version: `1.0.1`
+            - Version: `10.5`
             - Referral API: Cloudflare Workers
             - This uses the same Android package ID as the Google Play Store edition.
 
