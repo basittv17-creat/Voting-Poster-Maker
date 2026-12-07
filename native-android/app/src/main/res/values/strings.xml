@@ -8,6 +8,9 @@
     <string name="b_photo">B Photo</string>
     <string name="templates">Templates</string>
     <string name="background_remover">Background Remover</string>
+    <string name="switch_pictures">Switch Pictures</string>
+    <string name="no_photos_to_switch">Add at least one photo before switching.</string>
+    <string name="pictures_switched">A and B pictures switched.</string>
     <string name="text">Text</string>
     <string name="candidate_a">Candidate A</string>
     <string name="candidate_b">Candidate B</string>

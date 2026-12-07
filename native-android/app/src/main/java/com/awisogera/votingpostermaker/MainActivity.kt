@@ -30,6 +30,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridView
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -241,13 +242,16 @@ class MainActivity : Activity() {
             }
             elevation = dp(7).toFloat()
         }
-        val titles = listOf(R.string.a_photo, R.string.b_photo, R.string.templates, R.string.background_remover, R.string.text)
+        val titles = listOf(
+            R.string.a_photo, R.string.b_photo, R.string.templates,
+            R.string.background_remover, R.string.text, R.string.switch_pictures,
+        )
         val actions: List<() -> Unit> = listOf(
             { pick(Side.A) }, { pick(Side.B) }, ::showTemplates, ::showRemover, ::showTextTools,
+            ::swapCandidatePhotos,
         )
         for ((index, title) in titles.withIndex()) {
-            // Keep exactly five direct toolbar children: each child is one real tool.
-            // Decorative dividers must stay inside the tiles so button indices remain stable.
+            // Fixed-width tiles live in a horizontal scroller, so every tool remains reachable.
             val caption = getString(title)
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -271,13 +275,30 @@ class MainActivity : Activity() {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(-1, 0, 1f))
             }
-            toolbar.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+            toolbar.addView(item, LinearLayout.LayoutParams(dp(70), -1))
         }
-        root.addView(toolbar, LinearLayout.LayoutParams(-1, dp(108)).apply {
+        val toolbarScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = false
+            addView(toolbar, ViewGroup.LayoutParams(-2, -1))
+        }
+        root.addView(toolbarScroll, LinearLayout.LayoutParams(-1, dp(108)).apply {
             setMargins(dp(7), dp(5), dp(7), dp(5))
         })
         setContentView(root)
         root.requestApplyInsets()
+    }
+
+    private fun swapCandidatePhotos() {
+        if (!ready || exportActive || pendingNameSide != null) return
+        if (state.a.original == null && state.b.original == null) {
+            notice(R.string.no_photos_to_switch)
+            return
+        }
+        update(state.swapPhotos())
+        flush()
+        Toast.makeText(this, R.string.pictures_switched, Toast.LENGTH_SHORT).show()
     }
 
     private fun update(next: EditorState, persist: Boolean = true) {

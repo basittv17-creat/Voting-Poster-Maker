@@ -8,6 +8,9 @@
     <string name="b_photo">B کی تصویر</string>
     <string name="templates">ٹیمپلیٹس</string>
     <string name="background_remover">پس منظر ہٹائیں</string>
+    <string name="switch_pictures">تصویریں تبدیل کریں</string>
+    <string name="no_photos_to_switch">تبدیل کرنے سے پہلے کم از کم ایک تصویر شامل کریں۔</string>
+    <string name="pictures_switched">A اور B کی تصاویر تبدیل ہو گئی ہیں۔</string>
     <string name="text">متن</string>
     <string name="candidate_a">امیدوار A</string>
     <string name="candidate_b">امیدوار B</string>

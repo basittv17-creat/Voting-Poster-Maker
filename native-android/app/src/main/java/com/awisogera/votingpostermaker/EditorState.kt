@@ -56,6 +56,19 @@ data class EditorState(
     fun update(side: Side, candidate: Candidate) =
         if (side == Side.A) copy(a = candidate, activeSide = side)
         else copy(b = candidate, activeSide = side)
+
+    /** Swap photo assets and their editing settings, leaving each candidate name on its side. */
+    fun swapPhotos(): EditorState {
+        val nextA = a.copy(
+            original = b.original, cutout = b.cutout, useCutout = b.useCutout,
+            x = b.x, y = b.y, zoom = b.zoom,
+        )
+        val nextB = b.copy(
+            original = a.original, cutout = a.cutout, useCutout = a.useCutout,
+            x = a.x, y = a.y, zoom = a.zoom,
+        )
+        return copy(a = nextA, b = nextB)
+    }
 }
 
 internal object StateCodec {

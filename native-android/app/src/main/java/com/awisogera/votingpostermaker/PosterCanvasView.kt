@@ -191,7 +191,8 @@ internal class ToolIcon(context: Context, private val tool: Int) : View(context)
         1 -> intArrayOf(0xff16c9ff.toInt(), 0xff0872e7.toInt())
         2 -> intArrayOf(0xffffca45.toInt(), 0xfff27a00.toInt())
         3 -> intArrayOf(0xff27e6a0.toInt(), 0xff008b60.toInt())
-        else -> intArrayOf(0xffff68c7.toInt(), 0xffdf087f.toInt())
+        4 -> intArrayOf(0xffff68c7.toInt(), 0xffdf087f.toInt())
+        else -> intArrayOf(0xff24c6dc.toInt(), 0xff514a9d.toInt())
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -249,11 +250,21 @@ internal class ToolIcon(context: Context, private val tool: Int) : View(context)
                 canvas.drawLine(20f, 5f, 20f, 8f, paint)
                 canvas.drawLine(18.5f, 6.5f, 21.5f, 6.5f, paint)
             }
-            else -> {
+            4 -> {
                 paint.textSize = 23f
                 paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                 paint.style = android.graphics.Paint.Style.FILL
                 canvas.drawText("T", 8f, 25f, paint)
+            }
+            else -> {
+                // Exchange arrows for the A/B photo switch action.
+                paint.strokeWidth = 2.8f
+                canvas.drawArc(7f, 6f, 25f, 24f, 205f, 145f, false, paint)
+                canvas.drawLine(7.5f, 7.5f, 7f, 14f, paint)
+                canvas.drawLine(7.5f, 7.5f, 14f, 8f, paint)
+                canvas.drawArc(7f, 9f, 25f, 27f, 25f, 145f, false, paint)
+                canvas.drawLine(24.5f, 24.5f, 25f, 18f, paint)
+                canvas.drawLine(24.5f, 24.5f, 18f, 24f, paint)
             }
         }
         canvas.restoreToCount(save)
