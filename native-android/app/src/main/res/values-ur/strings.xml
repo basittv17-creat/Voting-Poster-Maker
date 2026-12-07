@@ -204,4 +204,11 @@
     <string name="web_referral_code_hint">ریفرل کوڈ درج کریں</string>
     <string name="web_referral_apply">ریفرل کوڈ لاگو کریں</string>
 
+    <string name="share_app_standard">ایپ شیئر کریں</string>
+    <string name="live_wallet_balance">لائیو کوائنز کا بیلنس</string>
+    <string name="live_wallet_loading">لائیو کوائنز لوڈ ہو رہے ہیں…</string>
+    <string name="live_wallet_unavailable">والٹ سنک ہونے پر کوائنز یہاں نظر آئیں گے</string>
+    <string name="wallet_open_failed">Coin Palace نہیں کھل سکا۔ دوبارہ کوشش کریں۔</string>
+    <string name="wallet_how_to_earn">کوائنز کیسے کمائیں اور نکلوائیں</string>
+    <string name="wallet_how_to_earn_steps">دوست کو ریفر کریں: آپ کے لنک سے ایپ انسٹال کرکے پہلی بار کھولنے پر 100 کوائنز۔\nپوسٹر شیئر کریں: ہر تصدیق شدہ شیئر پر 10 کوائنز؛ شیئر کی تصدیق ابھی فعال نہیں، اس لیے فی الحال کریڈٹ نہیں ہوں گے۔\nWithdraw: 10,000 کوائنز پر کھلے گا۔ ادائیگی بھیجنے کا نظام ابھی منسلک نہیں۔</string>
 </resources>

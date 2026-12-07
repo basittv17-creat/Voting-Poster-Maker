@@ -3,10 +3,11 @@ package com.awisogera.votingpostermaker
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -23,6 +24,7 @@ class ReferralWalletActivity : Activity() {
     private lateinit var shareButton: Button
     private lateinit var refreshButton: Button
     private lateinit var withdrawButton: Button
+    private lateinit var withdrawalHintView: TextView
     private var referralCodeInput: EditText? = null
     private var applyReferralButton: Button? = null
     private var snapshot: ReferralWalletSnapshot? = null
@@ -33,83 +35,111 @@ class ReferralWalletActivity : Activity() {
             finish()
             return
         }
-        title = getString(R.string.wallet_title)
+        title = getString(R.string.coin_palace_title)
         setContentView(buildContent())
         loadWallet()
     }
 
     private fun buildContent(): View {
-        val root = LinearLayout(this).apply {
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(24))
-            setBackgroundColor(0xfffaf8ff.toInt())
+            setPadding(dp(16), dp(12), dp(16), dp(22))
+            setBackgroundColor(0xfff8f5ff.toInt())
         }
 
-        root.addView(TextView(this).apply {
-            text = getString(R.string.wallet_title)
-            textSize = 24f
-            setTextColor(0xff25133c.toInt())
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = gradient(0xff101e91.toInt(), 0xff6417c8.toInt(), 18)
+            elevation = dp(3).toFloat()
+        }
+        header.addView(TextView(this).apply {
+            text = "‹"
+            textSize = 32f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            isClickable = true
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(dp(38), dp(44)))
+        header.addView(TextView(this).apply {
+            text = "👑  " + getString(R.string.coin_palace_title)
+            textSize = 19f
             typeface = Typeface.DEFAULT_BOLD
-        })
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        page.addView(header, LinearLayout.LayoutParams(-1, dp(58)))
 
-        root.addView(TextView(this).apply {
-            text = getString(R.string.wallet_privacy_note)
-            textSize = 13f
-            setTextColor(0xff66606f.toInt())
-            setPadding(0, dp(8), 0, dp(18))
-        })
-
-        val card = LinearLayout(this).apply {
+        val balanceCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
             setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(android.graphics.Color.WHITE)
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0xffe6dff0.toInt())
-            }
+            background = gradient(0xff17148d.toInt(), 0xff7423d0.toInt(), 20)
+            elevation = dp(3).toFloat()
         }
-        card.addView(TextView(this).apply {
+        balanceCard.addView(TextView(this).apply {
             text = getString(R.string.wallet_balance)
             textSize = 14f
-            setTextColor(0xff62596f.toInt())
+            setTextColor(0xffffe7a5.toInt())
+            gravity = Gravity.CENTER
         })
         balanceView = TextView(this).apply {
             text = getString(R.string.wallet_loading)
             textSize = 30f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xff5720a8.toInt())
-            setPadding(0, dp(5), 0, dp(16))
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, dp(2))
         }
-        card.addView(balanceView)
-        card.addView(TextView(this).apply {
+        balanceCard.addView(balanceView)
+        page.addView(balanceCard, spacedParams(top = 12))
+
+        val earnCard = panel(0xfffff2c9.toInt(), 17)
+        earnCard.addView(TextView(this).apply {
+            text = "🎁  " + getString(R.string.share_and_earn)
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xff24163a.toInt())
+        })
+        earnCard.addView(TextView(this).apply {
+            text = getString(R.string.share_earn_explainer)
+            textSize = 14f
+            setTextColor(0xff3b3047.toInt())
+            setPadding(0, dp(7), 0, 0)
+        })
+        page.addView(earnCard, spacedParams(top = 12))
+
+        val referralCard = panel(Color.WHITE, 17)
+        referralCard.addView(TextView(this).apply {
             text = getString(R.string.your_referral_code)
             textSize = 13f
-            setTextColor(0xff62596f.toInt())
+            setTextColor(0xff665b73.toInt())
         })
         codeView = TextView(this).apply {
             text = "—"
             textSize = 22f
             typeface = Typeface.MONOSPACE
-            setTextColor(0xff24163a.toInt())
-            setPadding(0, dp(6), 0, dp(8))
+            setTextColor(0xff26134a.toInt())
+            setPadding(0, dp(5), 0, dp(8))
             setTextIsSelectable(true)
         }
-        card.addView(codeView)
+        referralCard.addView(codeView)
         linkView = TextView(this).apply {
             text = getString(R.string.wallet_no_link)
             textSize = 12f
-            setTextColor(0xff77707f.toInt())
-            setPadding(0, 0, 0, dp(12))
+            setTextColor(0xff6f6678.toInt())
+            setPadding(0, 0, 0, dp(4))
+            setTextIsSelectable(true)
         }
-        card.addView(linkView)
-        root.addView(card)
+        referralCard.addView(linkView)
+        page.addView(referralCard, spacedParams(top = 12))
 
         if (BuildConfig.DISTRIBUTION_STORE == "web") {
-            root.addView(TextView(this).apply {
+            page.addView(TextView(this).apply {
                 text = getString(R.string.web_referral_instructions)
                 textSize = 13f
                 setTextColor(0xff62596f.toInt())
-                setPadding(0, dp(16), 0, dp(6))
+                setPadding(dp(3), dp(14), dp(3), dp(5))
             })
             referralCodeInput = EditText(this).apply {
                 hint = getString(R.string.web_referral_code_hint)
@@ -117,57 +147,74 @@ class ReferralWalletActivity : Activity() {
                 setTextColor(0xff24163a.toInt())
                 filters = arrayOf(android.text.InputFilter.LengthFilter(12))
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                background = panelDrawable(Color.WHITE, 12)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
             }
-            root.addView(referralCodeInput)
-            applyReferralButton = Button(this).apply {
-                text = getString(R.string.web_referral_apply)
+            page.addView(referralCodeInput, spacedParams(top = 5))
+            applyReferralButton = walletButton(getString(R.string.web_referral_apply), true).apply {
                 setOnClickListener { applyReferralCode() }
             }
-            root.addView(applyReferralButton)
+            page.addView(applyReferralButton, spacedParams(top = 6))
         }
 
         statusView = TextView(this).apply {
             textSize = 13f
-            setTextColor(0xff62596f.toInt())
-            setPadding(0, dp(14), 0, dp(8))
+            setTextColor(0xff665b73.toInt())
+            setPadding(dp(3), dp(10), dp(3), dp(2))
         }
-        root.addView(statusView)
+        page.addView(statusView)
 
-        root.addView(TextView(this).apply {
-            text = getString(R.string.share_earn_explainer)
-            textSize = 14f
-            setTextColor(0xff51465f.toInt())
-            setPadding(0, dp(18), 0, dp(8))
-        })
-
-        shareButton = Button(this).apply {
-            text = getString(R.string.share_and_earn)
+        shareButton = walletButton(getString(R.string.share_and_earn), true).apply {
             isEnabled = false
             setOnClickListener { shareReferralLink() }
         }
-        root.addView(shareButton)
+        page.addView(shareButton, spacedParams(top = 10))
 
-        root.addView(TextView(this).apply {
+        val posterRewardCard = panel(0xffeee8ff.toInt(), 15)
+        posterRewardCard.addView(TextView(this).apply {
             text = getString(R.string.poster_share_reward_note)
             textSize = 13f
-            setTextColor(0xff62596f.toInt())
-            setPadding(0, dp(8), 0, dp(12))
+            setTextColor(0xff3e3153.toInt())
         })
+        page.addView(posterRewardCard, spacedParams(top = 10))
 
-        withdrawButton = Button(this).apply {
-            text = getString(R.string.withdraw_your_payment)
+        withdrawButton = walletButton(getString(R.string.withdraw_locked), false).apply {
             isEnabled = false
             setOnClickListener { showWithdrawalInformation() }
         }
-        root.addView(withdrawButton)
+        page.addView(withdrawButton, spacedParams(top = 12))
 
-        refreshButton = Button(this).apply {
-            text = getString(R.string.wallet_refresh)
+        val stepsCard = panel(Color.WHITE, 15)
+        stepsCard.addView(TextView(this).apply {
+            text = getString(R.string.wallet_how_to_earn)
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xff26134a.toInt())
+        })
+        stepsCard.addView(TextView(this).apply {
+            text = getString(R.string.wallet_how_to_earn_steps)
+            textSize = 13f
+            setTextColor(0xff51465f.toInt())
+            setPadding(0, dp(7), 0, 0)
+        })
+        page.addView(stepsCard, spacedParams(top = 12))
+
+        withdrawalHintView = TextView(this).apply {
+            textSize = 12f
+            setTextColor(0xff756a7f.toInt())
+            setPadding(dp(4), dp(8), dp(4), 0)
+        }
+        page.addView(withdrawalHintView)
+
+        refreshButton = walletButton(getString(R.string.wallet_refresh), false).apply {
             setOnClickListener { refreshWallet() }
         }
-        root.addView(refreshButton)
+        page.addView(refreshButton, spacedParams(top = 10))
 
-        return ScrollView(this).apply { addView(root) }
+        return ScrollView(this).apply {
+            isFillViewport = true
+            addView(page, android.view.ViewGroup.LayoutParams(-1, -2))
+        }
     }
 
     private fun loadWallet() {
@@ -236,24 +283,44 @@ class ReferralWalletActivity : Activity() {
     private fun showSnapshot(value: ReferralWalletSnapshot) {
         snapshot = value
         balanceView.text = getString(R.string.wallet_coins, value.balance)
-        withdrawButton.isEnabled = value.balance >= 10_000
+        val unlocked = value.balance >= 10_000
+        withdrawButton.isEnabled = unlocked
         withdrawButton.text = getString(
-            if (value.balance >= 10_000) R.string.withdraw_your_payment
-            else R.string.withdraw_locked
+            if (unlocked) R.string.withdraw_your_payment else R.string.withdraw_locked
         )
+        withdrawButton.background = if (unlocked) {
+            gradient(0xff8b20ea.toInt(), 0xff4b0bc3.toInt(), 14)
+        } else {
+            panelDrawable(0xffb9b5c2.toInt(), 14)
+        }
+        withdrawButton.setTextColor(if (unlocked) Color.WHITE else 0xfff7f5fa.toInt())
+        shareButton.isEnabled = !value.referralUrl.isNullOrBlank()
+        shareButton.background = if (shareButton.isEnabled) {
+            gradient(0xff8b20ea.toInt(), 0xff4b0bc3.toInt(), 14)
+        } else panelDrawable(0xffb9b5c2.toInt(), 14)
         codeView.text = value.referralCode.ifBlank { "—" }
         linkView.text = value.referralUrl ?: getString(R.string.wallet_no_link)
-        shareButton.isEnabled = !value.referralUrl.isNullOrBlank()
         statusView.text = when (value.referralStatus) {
             "credited" -> getString(R.string.wallet_referral_credited)
             "pending" -> getString(R.string.wallet_referrer_pending)
             else -> ""
         }
+        withdrawalHintView.text = getString(R.string.withdrawal_process_message, value.balance)
+
+        when {
+            intent.getBooleanExtra(EXTRA_OPEN_WITHDRAWAL, false) -> {
+                intent.removeExtra(EXTRA_OPEN_WITHDRAWAL)
+                showWithdrawalInformation()
+            }
+            intent.getBooleanExtra(EXTRA_OPEN_SHARE, false) -> {
+                intent.removeExtra(EXTRA_OPEN_SHARE)
+                shareReferralLink()
+            }
+        }
     }
 
     private fun showWithdrawalInformation() {
         val current = snapshot?.balance ?: 0
-        if (current < 10_000) return
         AlertDialog.Builder(this)
             .setTitle(R.string.withdraw_your_payment)
             .setMessage(getString(R.string.withdrawal_process_message, current))
@@ -286,14 +353,57 @@ class ReferralWalletActivity : Activity() {
                 ),
             )
         }
-        startActivity(Intent.createChooser(intent, getString(R.string.wallet_share_chooser)))
+        runCatching {
+            startActivity(Intent.createChooser(intent, getString(R.string.wallet_share_chooser)))
+        }.onFailure {
+            statusView.text = getString(R.string.wallet_error)
+        }
     }
+
+    private fun walletButton(title: String, primary: Boolean): Button = Button(this).apply {
+        text = title
+        textSize = 14f
+        isAllCaps = false
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        setTextColor(if (primary) Color.WHITE else 0xff4e435c.toInt())
+        background = if (primary) {
+            gradient(0xff8b20ea.toInt(), 0xff4b0bc3.toInt(), 14)
+        } else panelDrawable(0xffd0ccd6.toInt(), 14)
+        minHeight = dp(50)
+    }
+
+    private fun panel(color: Int, radius: Int): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = panelDrawable(color, radius)
+    }
+
+    private fun panelDrawable(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), 0x20ffffff)
+    }
+
+    private fun gradient(start: Int, end: Int, radius: Int) =
+        GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(start, end)).apply {
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun spacedParams(top: Int) =
+        LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density + 0.5f).toInt()
 
     override fun onDestroy() {
         worker.shutdown()
         super.onDestroy()
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density + 0.5f).toInt()
+    companion object {
+        const val EXTRA_OPEN_SHARE = "com.awisogera.votingpostermaker.EXTRA_OPEN_SHARE"
+        const val EXTRA_OPEN_WITHDRAWAL = "com.awisogera.votingpostermaker.EXTRA_OPEN_WITHDRAWAL"
+    }
 }

@@ -204,4 +204,11 @@
     <string name="web_referral_code_hint">Enter referral code</string>
     <string name="web_referral_apply">Apply referral code</string>
 
+    <string name="share_app_standard">Share app</string>
+    <string name="live_wallet_balance">LIVE COIN BALANCE</string>
+    <string name="live_wallet_loading">Loading live coins…</string>
+    <string name="live_wallet_unavailable">Coins will appear after wallet sync</string>
+    <string name="wallet_open_failed">Could not open Coin Palace. Please try again.</string>
+    <string name="wallet_how_to_earn">How to Earn &amp; Withdraw</string>
+    <string name="wallet_how_to_earn_steps">Refer a friend: Earn 100 coins when they install your referral link and open the app once.\nShare a poster: 10 coins per verified share; verification is not active yet, so these are not credited.\nWithdraw: Unlocks at 10,000 coins. Payout processing is not connected yet.</string>
 </resources>

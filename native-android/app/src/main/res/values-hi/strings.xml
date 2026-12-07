@@ -204,4 +204,11 @@
     <string name="web_referral_code_hint">रेफरल कोड दर्ज करें</string>
     <string name="web_referral_apply">रेफरल कोड लागू करें</string>
 
+    <string name="share_app_standard">ऐप शेयर करें</string>
+    <string name="live_wallet_balance">लाइव कॉइन बैलेंस</string>
+    <string name="live_wallet_loading">लाइव कॉइन लोड हो रहे हैं…</string>
+    <string name="live_wallet_unavailable">वॉलेट सिंक होने पर कॉइन यहाँ दिखेंगे</string>
+    <string name="wallet_open_failed">Coin Palace नहीं खुल सका। कृपया फिर कोशिश करें।</string>
+    <string name="wallet_how_to_earn">कॉइन कैसे कमाएँ और निकालें</string>
+    <string name="wallet_how_to_earn_steps">दोस्त को रेफ़र करें: आपके लिंक से ऐप इंस्टॉल करके पहली बार खोलने पर 100 कॉइन।\nपोस्टर शेयर करें: हर सत्यापित शेयर पर 10 कॉइन; शेयर सत्यापन अभी सक्रिय नहीं है, इसलिए फिलहाल कॉइन क्रेडिट नहीं होंगे।\nWithdraw: 10,000 कॉइन पर खुलेगा। भुगतान भेजने की सुविधा अभी जुड़ी नहीं है।</string>
 </resources>

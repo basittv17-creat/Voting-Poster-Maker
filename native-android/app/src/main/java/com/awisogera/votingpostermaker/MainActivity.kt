@@ -94,6 +94,15 @@ class MainActivity : Activity() {
     private val lavender = 0xfff5edfd.toInt()
     private var removerProgressOverlay: FrameLayout? = null
     private var removerProgressText: TextView? = null
+    private var liveCoinsView: TextView? = null
+    private val liveWalletRequestActive = AtomicBoolean(false)
+    private val liveWalletWorker = Executors.newSingleThreadExecutor()
+    private val liveWalletPoll = object : Runnable {
+        override fun run() {
+            refreshLiveWallet()
+            main.postDelayed(this, 30_000L)
+        }
+    }
 
     override fun attachBaseContext(newBase: Context) {
         val language = newBase.getSharedPreferences("editor-language", MODE_PRIVATE).getString("tag", null)
@@ -121,6 +130,9 @@ class MainActivity : Activity() {
             getString(R.string.candidate_a), getString(R.string.candidate_b))
         state = EditorState()
         buildLayout()
+        if (BuildConfig.DISTRIBUTION_STORE != "play") {
+            main.postDelayed(liveWalletPoll, 5_000L)
+        }
         disk.execute {
             val loaded = files.read()
             val photos = loadedPhotos(loaded)
@@ -237,6 +249,42 @@ class MainActivity : Activity() {
         })
         headerShell.addView(header, LinearLayout.LayoutParams(-1, -1))
         root.addView(headerShell, LinearLayout.LayoutParams(-1, dp(82)))
+        if (BuildConfig.DISTRIBUTION_STORE != "play") {
+            val walletSummary = row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(5), dp(13), dp(5))
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(0xff171c8f.toInt(), 0xff5420c9.toInt(), 0xff7d1cc9.toInt())).apply {
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), 0xffffd66f.toInt())
+                }
+                elevation = dp(3).toFloat()
+                isFocusable = true
+                isClickable = true
+                contentDescription = getString(R.string.coin_palace_title)
+                setOnClickListener { openReferralWallet() }
+            }
+            walletSummary.addView(label("🪙", 23f), LinearLayout.LayoutParams(dp(34), -1))
+            val walletLabels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            walletLabels.addView(label(getString(R.string.live_wallet_balance), 10f, bold = true).apply {
+                setTextColor(0xffffe8a6.toInt())
+            })
+            liveCoinsView = label(getString(R.string.live_wallet_loading), 15f, bold = true).apply {
+                setTextColor(Color.WHITE)
+            }
+            walletLabels.addView(liveCoinsView)
+            walletSummary.addView(walletLabels, LinearLayout.LayoutParams(0, -1, 1f))
+            walletSummary.addView(label("›", 27f, bold = true).apply {
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+            }, LinearLayout.LayoutParams(dp(24), -1))
+            root.addView(walletSummary, LinearLayout.LayoutParams(-1, dp(56)).apply {
+                setMargins(dp(12), dp(6), dp(12), dp(5))
+            })
+        }
         root.addView(divider())
 
         canvas = PosterCanvasView(this, captions, { if (ready) update(it) },
@@ -530,13 +578,16 @@ class MainActivity : Activity() {
 
     private fun showMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
-            menu.add(0, 1, 0, R.string.share_app)
-            menu.add(0, 2, 1, R.string.language)
-            menu.add(0, 3, 2, R.string.tutorial_menu)
-            menu.add(0, 4, 3, R.string.privacy_policy)
-            if (BuildConfig.DISTRIBUTION_STORE != "play") {
-                menu.add(0, 5, 4, R.string.coin_palace_title)
+            if (BuildConfig.DISTRIBUTION_STORE == "play") {
+                menu.add(0, 1, 0, R.string.share_app_standard)
+            } else {
+                menu.add(0, 5, 0, R.string.coin_palace_title)
+                menu.add(0, 1, 1, R.string.share_and_earn)
+                menu.add(0, 6, 2, R.string.withdraw_your_payment)
             }
+            menu.add(0, 2, 3, R.string.language)
+            menu.add(0, 3, 4, R.string.tutorial_menu)
+            menu.add(0, 4, 5, R.string.privacy_policy)
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     1 -> shareApp()
@@ -544,10 +595,44 @@ class MainActivity : Activity() {
                     3 -> showTutorialWelcome(replay = true)
                     4 -> openPrivacyPolicy()
                     5 -> openReferralWallet()
+                    6 -> openReferralWallet(openWithdrawal = true)
                 }
                 true
             }
         }.show()
+    }
+
+    private fun openReferralWallet(openShare: Boolean = false, openWithdrawal: Boolean = false) {
+        if (BuildConfig.DISTRIBUTION_STORE == "play") return
+        runCatching {
+            startActivity(Intent(this, ReferralWalletActivity::class.java).apply {
+                if (openShare) putExtra(ReferralWalletActivity.EXTRA_OPEN_SHARE, true)
+                if (openWithdrawal) putExtra(ReferralWalletActivity.EXTRA_OPEN_WITHDRAWAL, true)
+            })
+        }.onFailure { notice(R.string.wallet_open_failed) }
+    }
+
+    private fun refreshLiveWallet() {
+        if (BuildConfig.DISTRIBUTION_STORE == "play" ||
+            BuildConfig.REFERRAL_API_BASE_URL.isBlank() ||
+            liveCoinsView == null ||
+            !liveWalletRequestActive.compareAndSet(false, true)) return
+
+        liveWalletWorker.execute {
+            val result = runCatching { ReferralApi.wallet(applicationContext) }
+            main.post {
+                liveWalletRequestActive.set(false)
+                if (isDestroyed) return@post
+                result.onSuccess { wallet ->
+                    liveCoinsView?.text = getString(R.string.wallet_coins, wallet.balance)
+                }.onFailure {
+                    val current = liveCoinsView?.text?.toString()
+                    if (current == getString(R.string.live_wallet_loading)) {
+                        liveCoinsView?.setText(R.string.live_wallet_unavailable)
+                    }
+                }
+            }
+        }
     }
 
     private fun openPrivacyPolicy() {
@@ -582,7 +667,7 @@ class MainActivity : Activity() {
 
     private fun shareApp() {
         if (BuildConfig.DISTRIBUTION_STORE != "play") {
-            openReferralWallet()
+            openReferralWallet(openShare = true)
             return
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -1374,7 +1459,16 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::root.isInitialized && BuildConfig.DISTRIBUTION_STORE != "play") {
+            main.removeCallbacks(liveWalletPoll)
+            main.postDelayed(liveWalletPoll, 1_200L)
+        }
+    }
+
     override fun onPause() {
+        main.removeCallbacks(liveWalletPoll)
         flush()
         super.onPause()
     }
@@ -1382,6 +1476,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         exportStop?.set(true)
         main.removeCallbacks(saveLater)
+        main.removeCallbacks(liveWalletPoll)
+        liveWalletWorker.shutdownNow()
         super.onDestroy()
     }
 
