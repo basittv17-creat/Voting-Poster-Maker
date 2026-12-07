@@ -38,7 +38,7 @@
     <string name="use_cutout">कटआउट लगाएँ</string>
     <string name="retry">फिर कोशिश करें</string>
     <string name="removing">बैकग्राउंड हटाया जा रहा है…</string>
-    <string name="model_downloading">मॉडल Google Play सेवाओं से डाउनलोड हो रहा है। थोड़ी देर बाद फिर कोशिश करें।</string>
+    <string name="model_downloading">बैकग्राउंड रिमूवर डाउनलोड हो रहा है। कृपया ऐप खुला रखें…</string>
     <string name="no_subject">इस फ़ोटो में कोई मुख्य विषय नहीं मिला।</string>
     <string name="model_error">बैकग्राउंड हटाने की सुविधा उपलब्ध नहीं है। Google Play सेवाएँ जाँचकर फिर कोशिश करें।</string>
     <string name="add_text">टेक्स्ट जोड़ें</string>
@@ -164,7 +164,6 @@
     <string name="privacy_policy_unavailable">गोपनीयता नीति नहीं खुल सकी। कृपया बाद में फिर कोशिश करें।</string>
     <string name="poster_share_message">यह पोस्टर Voting Poster Maker ऐप से बनाया गया है। ऐप को Google Play Store से डाउनलोड करें: %1$s</string>
     <string name="model_checking">बैकग्राउंड रिमूवर की उपलब्धता जाँची जा रही है…</string>
-    <string name="model_downloading">बैकग्राउंड रिमूवर डाउनलोड हो रहा है। कृपया ऐप खुला रखें…</string>
     <string name="model_downloading_percent">बैकग्राउंड रिमूवर डाउनलोड हो रहा है: %1$d%%</string>
     <string name="model_download_paused">डाउनलोड रुका हुआ है। इंटरनेट कनेक्शन का इंतज़ार है…</string>
     <string name="model_installing">बैकग्राउंड रिमूवर इंस्टॉल हो रहा है…</string>
