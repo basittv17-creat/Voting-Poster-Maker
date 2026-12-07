@@ -95,6 +95,7 @@ class MainActivity : Activity() {
     private var removerProgressOverlay: FrameLayout? = null
     private var removerProgressText: TextView? = null
     private var liveCoinsView: TextView? = null
+    private var pendingPosterShareFile: File? = null
     private val liveWalletRequestActive = AtomicBoolean(false)
     private val liveWalletWorker = Executors.newSingleThreadExecutor()
     private val liveWalletPoll = object : Runnable {
@@ -619,12 +620,14 @@ class MainActivity : Activity() {
             !liveWalletRequestActive.compareAndSet(false, true)) return
 
         liveWalletWorker.execute {
+            runCatching { PosterShareRewardQueue.sync(applicationContext) }
             val result = runCatching { ReferralApi.wallet(applicationContext) }
             main.post {
                 liveWalletRequestActive.set(false)
                 if (isDestroyed) return@post
                 result.onSuccess { wallet ->
-                    liveCoinsView?.text = getString(R.string.wallet_coins, wallet.balance)
+                    val visibleBalance = wallet.balance + PosterShareRewardQueue.pendingCoins(applicationContext)
+                    liveCoinsView?.text = getString(R.string.wallet_coins, visibleBalance)
                 }.onFailure {
                     val current = liveCoinsView?.text?.toString()
                     if (current == getString(R.string.live_wallet_loading)) {
@@ -713,6 +716,34 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
+        if (requestCode == SHARE_POSTER) {
+            val sharedFile = pendingPosterShareFile.also { pendingPosterShareFile = null }
+            sharedFile?.delete()
+            if (sharedFile != null) {
+                PosterShareRewardQueue.enqueue(applicationContext)
+                liveWalletWorker.execute {
+                    runCatching { PosterShareRewardQueue.sync(applicationContext) }
+                    val balance = runCatching { ReferralApi.wallet(applicationContext).balance }
+                    main.post {
+                        if (!isDestroyed) {
+                            balance.onSuccess { value ->
+                                liveCoinsView?.text = getString(
+                                    R.string.wallet_coins,
+                                    value + PosterShareRewardQueue.pendingCoins(applicationContext),
+                                )
+                            }
+                            playRewardSound()
+                            AlertDialog.Builder(this)
+                                .setTitle(R.string.poster_share_congratulations)
+                                .setMessage(R.string.poster_share_reward_earned)
+                                .setPositiveButton(android.R.string.ok, null)
+                                .show()
+                        }
+                    }
+                }
+            }
+            return
+        }
         if (requestCode == SAVE_DOCUMENT) {
             val source = documentSave.also { documentSave = null }
             if (resultCode == RESULT_OK && uri != null && source != null) saveDocument(source, uri)
@@ -1377,15 +1408,81 @@ class MainActivity : Activity() {
     }
 
     private fun shareExport(file: File) {
-        val uri = output.shareUri(file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, getString(R.string.poster_share_message, playStoreUrl()))
-            clipData = ClipData.newRawUri(file.name, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val targets = listOf(
+            "com.whatsapp" to R.string.poster_share_whatsapp,
+            "com.whatsapp.w4b" to R.string.poster_share_whatsapp_business,
+        ).mapNotNull { (packageName, title) ->
+            runCatching {
+                packageManager.getApplicationInfo(packageName, 0)
+                Triple(packageName, getString(title), packageManager.getApplicationIcon(packageName))
+            }.getOrNull()
         }
-        startActivity(Intent.createChooser(intent, getString(R.string.share_poster)))
+        if (targets.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setMessage(R.string.poster_share_whatsapp_missing)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            file.delete()
+            return
+        }
+
+        val choices = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.poster_share_choose_app)
+            .setView(choices)
+            .setNegativeButton(R.string.cancel) { _, _ -> file.delete() }
+            .create()
+        targets.forEach { (packageName, title, icon) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                isClickable = true
+                isFocusable = true
+                background = ripple()
+            }
+            item.addView(ImageView(this).apply {
+                setImageDrawable(icon)
+                contentDescription = title
+            }, LinearLayout.LayoutParams(dp(42), dp(42)))
+            item.addView(label(title, 16f, bold = true).apply {
+                setPadding(dp(14), 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            item.setOnClickListener {
+                dialog.dismiss()
+                val uri = output.shareUri(file)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    setPackage(packageName)
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_TEXT, getString(R.string.poster_share_message, playStoreUrl()))
+                    clipData = ClipData.newRawUri(file.name, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                pendingPosterShareFile = file
+                try {
+                    startActivityForResult(send, SHARE_POSTER)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    pendingPosterShareFile = null
+                    file.delete()
+                    notice(R.string.poster_share_whatsapp_missing)
+                }
+            }
+            choices.addView(item, LinearLayout.LayoutParams(-1, dp(62)))
+        }
+        dialog.setOnCancelListener { file.delete() }
+        dialog.show()
+    }
+
+    private fun playRewardSound() {
+        runCatching {
+            val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 85)
+            tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 220)
+            main.postDelayed({ tone.release() }, 350L)
+        }
     }
 
     private fun edit(value: String, limit: Int, lines: Int) = EditText(this).apply {
@@ -1500,6 +1597,7 @@ class MainActivity : Activity() {
         private const val PICK_A = 100
         private const val PICK_B = 101
         private const val SAVE_DOCUMENT = 102
+        private const val SHARE_POSTER = 103
         private val disk = Executors.newSingleThreadExecutor()
         private val inference = Executors.newSingleThreadExecutor()
         private val thumbnails = Executors.newSingleThreadExecutor()
