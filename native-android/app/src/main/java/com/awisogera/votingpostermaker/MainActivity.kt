@@ -94,9 +94,6 @@ class MainActivity : Activity() {
     private val lavender = 0xfff5edfd.toInt()
     private var removerProgressOverlay: FrameLayout? = null
     private var removerProgressText: TextView? = null
-    private lateinit var coinBalanceView: TextView
-    private lateinit var withdrawCoinsButton: TextView
-    private val coinWorker = Executors.newSingleThreadExecutor()
 
     override fun attachBaseContext(newBase: Context) {
         val language = newBase.getSharedPreferences("editor-language", MODE_PRIVATE).getString("tag", null)
@@ -240,11 +237,6 @@ class MainActivity : Activity() {
         })
         headerShell.addView(header, LinearLayout.LayoutParams(-1, -1))
         root.addView(headerShell, LinearLayout.LayoutParams(-1, dp(82)))
-        if (BuildConfig.DISTRIBUTION_STORE != "play") {
-            root.addView(buildCoinPalacePanel(), LinearLayout.LayoutParams(-1, -2).apply {
-                setMargins(dp(10), dp(5), dp(10), dp(4))
-            })
-        }
         root.addView(divider())
 
         canvas = PosterCanvasView(this, captions, { if (ready) update(it) },
@@ -536,97 +528,6 @@ class MainActivity : Activity() {
         clearTutorialVisuals()
     }
 
-    private fun buildCoinPalacePanel(): View {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), dp(8), dp(13), dp(8))
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0xfff1e7ff.toInt(), 0xffffffff.toInt(), 0xfffff1dc.toInt())).apply {
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), 0xffd9c2ff.toInt())
-            }
-            elevation = dp(2).toFloat()
-            isFocusable = true
-            isClickable = true
-            setOnClickListener { openReferralWallet() }
-        }
-        val heading = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(label(getString(R.string.coin_palace_title), 13f, bold = true).apply {
-                setTextColor(0xff5120a8.toInt())
-            }, LinearLayout.LayoutParams(0, dp(28), 1f))
-            coinBalanceView = label(getString(R.string.wallet_loading), 15f, bold = true).apply {
-                setTextColor(0xff351078.toInt())
-                gravity = Gravity.CENTER
-            }
-            addView(coinBalanceView)
-        }
-        panel.addView(heading)
-        withdrawCoinsButton = label(getString(R.string.withdraw_coins_locked), 11f, bold = true).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(12), 0, dp(12), 0)
-            minHeight = dp(30)
-            background = shape(0xffe7e0ef.toInt(), 9)
-            setTextColor(0xff82788e.toInt())
-            isEnabled = false
-            setOnClickListener { openReferralWallet() }
-        }
-        panel.addView(withdrawCoinsButton, LinearLayout.LayoutParams(-2, dp(30)).apply {
-            gravity = Gravity.END
-            topMargin = dp(3)
-        })
-        return panel
-    }
-
-    private fun refreshCoinPalaceBalance() {
-        if (!::coinBalanceView.isInitialized || BuildConfig.DISTRIBUTION_STORE == "play") return
-        if (BuildConfig.REFERRAL_API_BASE_URL.isBlank()) {
-            coinBalanceView.text = "—"
-            return
-        }
-        val updateBalance: (Result<ReferralWalletSnapshot>) -> Unit = { result ->
-            if (!isFinishing && !isDestroyed) {
-                result.onSuccess { snapshot ->
-                    coinBalanceView.text = getString(R.string.wallet_coins, snapshot.balance)
-                    withdrawCoinsButton.isEnabled = snapshot.balance >= 10_000
-                    withdrawCoinsButton.text = getString(
-                        if (snapshot.balance >= 10_000) R.string.withdraw_coins_ready
-                        else R.string.withdraw_coins_locked
-                    )
-                    withdrawCoinsButton.background = shape(
-                        if (snapshot.balance >= 10_000) purple else 0xffe7e0ef.toInt(), 9
-                    )
-                    withdrawCoinsButton.setTextColor(
-                        if (snapshot.balance >= 10_000) Color.WHITE else 0xff82788e.toInt()
-                    )
-                }.onFailure {
-                    coinBalanceView.text = "—"
-                    withdrawCoinsButton.isEnabled = false
-                }
-            }
-        }
-        if (BuildConfig.DISTRIBUTION_STORE == "web") {
-            coinWorker.execute {
-                updateBalance(runCatching {
-                    ReferralApi.register(applicationContext, SamsungInstallAttribution("unavailable"))
-                })
-            }
-        } else {
-            SamsungInstallReferrer.read(applicationContext) { attribution ->
-                coinWorker.execute {
-                    updateBalance(runCatching {
-                        ReferralApi.register(applicationContext, attribution)
-                    })
-                }
-            }
-        }
-    }
-
-    private fun openReferralWallet() {
-        if (BuildConfig.DISTRIBUTION_STORE == "play") return
-        startActivity(Intent(this, ReferralWalletActivity::class.java))
-    }
-
     private fun showMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
             menu.add(0, 1, 0, R.string.share_app)
@@ -634,7 +535,7 @@ class MainActivity : Activity() {
             menu.add(0, 3, 2, R.string.tutorial_menu)
             menu.add(0, 4, 3, R.string.privacy_policy)
             if (BuildConfig.DISTRIBUTION_STORE != "play") {
-                menu.add(0, 5, 4, R.string.referral_wallet)
+                menu.add(0, 5, 4, R.string.coin_palace_title)
             }
             setOnMenuItemClickListener {
                 when (it.itemId) {
@@ -1473,11 +1374,6 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
-    override fun onResume() {
-        super.onResume()
-        refreshCoinPalaceBalance()
-    }
-
     override fun onPause() {
         flush()
         super.onPause()
@@ -1486,7 +1382,6 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         exportStop?.set(true)
         main.removeCallbacks(saveLater)
-        coinWorker.shutdown()
         super.onDestroy()
     }
 
