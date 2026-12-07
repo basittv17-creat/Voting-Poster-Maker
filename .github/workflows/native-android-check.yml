@@ -2,7 +2,7 @@ name: Native Android check
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/samsung-referral-wallet]
   workflow_dispatch:
 
 permissions:
@@ -27,21 +27,28 @@ jobs:
           packages: platform-tools
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
       - name: Lint, unit tests and unsigned release
-        run: ./gradlew --no-daemon lintRelease testReleaseUnitTest assembleRelease bundleRelease
+        run: ./gradlew --no-daemon lintPlayRelease lintSamsungRelease testPlayReleaseUnitTest testSamsungReleaseUnitTest assemblePlayRelease bundlePlayRelease assembleSamsungRelease bundleSamsungRelease assembleSamsungDebug
       - name: Measure unsigned artifacts
         run: |
-          wc -c app/build/outputs/apk/release/*.apk app/build/outputs/bundle/release/*.aab
+          wc -c app/build/outputs/apk/play/release/* app/build/outputs/bundle/playRelease/*.aab \
+            app/build/outputs/apk/samsung/release/* app/build/outputs/bundle/samsungRelease/*.aab \
+            app/build/outputs/apk/samsung/debug/*.apk
           aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
-          "$aapt" dump badging app/build/outputs/apk/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
+          "$aapt" dump badging app/build/outputs/apk/play/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
+          "$aapt" dump badging app/build/outputs/apk/samsung/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-native-release-and-test-results
           if-no-files-found: error
           path: |
-            native-android/app/build/outputs/apk/release/*.apk
-            native-android/app/build/outputs/bundle/release/*.aab
-            native-android/app/build/reports/lint-results-release.html
-            native-android/app/build/test-results/testReleaseUnitTest/*.xml
+            native-android/app/build/outputs/apk/play/release/*.apk
+            native-android/app/build/outputs/bundle/playRelease/*.aab
+            native-android/app/build/outputs/apk/samsung/release/*.apk
+            native-android/app/build/outputs/bundle/samsungRelease/*.aab
+            native-android/app/build/outputs/apk/samsung/debug/*.apk
+            native-android/app/build/reports/lint-results-*.html
+            native-android/app/build/test-results/testPlayReleaseUnitTest/*.xml
+            native-android/app/build/test-results/testSamsungReleaseUnitTest/*.xml
 
   device-tests:
     runs-on: ubuntu-latest
@@ -64,7 +71,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           working-directory: native-android
-          script: ./gradlew --no-daemon connectedDebugAndroidTest
+          script: ./gradlew --no-daemon connectedPlayDebugAndroidTest connectedSamsungDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
