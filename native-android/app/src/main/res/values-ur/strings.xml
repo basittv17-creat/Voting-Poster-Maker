@@ -14,7 +14,7 @@
     <string name="text">متن</string>
     <string name="candidate_a">امیدوار A</string>
     <string name="candidate_b">امیدوار B</string>
-    <string name="share_app">ایپ شیئر کریں</string>
+    <string name="share_app">شیئر کریں اور کمائیں</string>
     <string name="referral_wallet">ریفرل اور والٹ</string>
     <string name="coin_palace_title">کوائن پیلس</string>
     <string name="withdraw_coins_locked">10,000 کوائنز پر واپسی کھلے گی</string>
@@ -36,8 +36,8 @@
     <string name="wallet_server_missing">ریفرل سروس ابھی کنفیگر نہیں ہوئی۔ آپ کے پوسٹر بنانے کے فیچرز معمول کے مطابق کام کرتے رہیں گے۔</string>
     <string name="wallet_error">ریفرل سروس سے رابطہ نہیں ہو سکا۔ انٹرنیٹ چیک کرکے دوبارہ کوشش کریں۔</string>
     <string name="wallet_share_chooser">اپنا ریفرل لنک شیئر کریں</string>
-    <string name="wallet_share_message">Voting Poster Maker میں پوسٹر بنائیں۔ میرے ریفرل لنک سے Galaxy Store پر ایپ انسٹال کریں: %1$s</string>
-    <string name="web_wallet_share_message">Voting Poster Maker میں پوسٹر بنائیں۔ میرا ریفرل کوڈ درج کرکے Android ایپ ڈاؤن لوڈ کریں: %1$s</string>
+    <string name="wallet_share_message">Voting Poster Maker میں پوسٹر بنائیں۔ میرے ریفرل لنک سے Galaxy Store پر ایپ انسٹال کریں: %1$s اگر وہ آپ کے ریفرل لنک سے ایپ انسٹال کرکے پہلی بار کھولے گا تو آپ کو 100 کوائنز ملیں گے۔</string>
+    <string name="web_wallet_share_message">Voting Poster Maker میں پوسٹر بنائیں۔ میرا ریفرل کوڈ درج کرکے Android ایپ ڈاؤن لوڈ کریں: %1$s اگر وہ آپ کے ریفرل لنک سے ایپ انسٹال کرکے پہلی بار کھولے گا تو آپ کو 100 کوائنز ملیں گے۔</string>
     <string name="galaxy_store_link_pending">Galaxy Store میں Voting Poster Maker تلاش کریں۔</string>
     <string name="wallet_privacy_note">ای میل یا پاس ورڈ کی ضرورت نہیں۔ والٹ کے لیے ایپ کی ایک نجی انسٹالیشن شناخت استعمال ہوتی ہے۔</string>
     <string name="wallet_referrer_pending">انسٹال کا ذریعہ تصدیق نہیں ہو سکا، اس لیے ریفرل کوائنز نہیں دیے گئے۔</string>
