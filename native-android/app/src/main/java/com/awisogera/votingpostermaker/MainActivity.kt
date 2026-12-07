@@ -574,6 +574,8 @@ class MainActivity : Activity() {
         if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
             BuildConfig.GALAXY_STORE_APP_URL.takeIf(String::isNotBlank)
                 ?: getString(R.string.galaxy_store_link_pending)
+        } else if (BuildConfig.DISTRIBUTION_STORE == "web") {
+            BuildConfig.REFERRAL_API_BASE_URL.trimEnd('/') + "/download"
         } else {
             "https://play.google.com/store/apps/details?id=com.awisogera.votingpostermaker"
         }
