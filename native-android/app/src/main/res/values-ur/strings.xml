@@ -28,6 +28,7 @@
     <string name="wallet_error">ریفرل سروس سے رابطہ نہیں ہو سکا۔ انٹرنیٹ چیک کرکے دوبارہ کوشش کریں۔</string>
     <string name="wallet_share_chooser">اپنا ریفرل لنک شیئر کریں</string>
     <string name="wallet_share_message">Voting Poster Maker میں پوسٹر بنائیں۔ میرے ریفرل لنک سے Galaxy Store پر ایپ انسٹال کریں: %1$s</string>
+    <string name="web_wallet_share_message">Voting Poster Maker میں پوسٹر بنائیں۔ میرا ریفرل کوڈ درج کرکے Android ایپ ڈاؤن لوڈ کریں: %1$s</string>
     <string name="galaxy_store_link_pending">Galaxy Store میں Voting Poster Maker تلاش کریں۔</string>
     <string name="wallet_privacy_note">ای میل یا پاس ورڈ کی ضرورت نہیں۔ والٹ کے لیے ایپ کی ایک نجی انسٹالیشن شناخت استعمال ہوتی ہے۔</string>
     <string name="wallet_referrer_pending">انسٹال کا ذریعہ تصدیق نہیں ہو سکا، اس لیے ریفرل کوائنز نہیں دیے گئے۔</string>
