@@ -157,4 +157,7 @@
     <string name="tutorial_text_options_title">चरण 7/8 — क्या जोड़ना है?</string>
     <string name="tutorial_save_hint">चरण 8/8: Save दबाएँ, फिर डिज़ाइन पूरा करने के लिए Save Poster चुनें।</string>
 
+    <string name="switch_names">नाम बदलें</string>
+    <string name="no_names_to_switch">बदलने से पहले कम से कम एक उम्मीदवार का नाम लिखें।</string>
+    <string name="names_switched">उम्मीदवारों के नाम बदल दिए गए हैं।</string>
 </resources>

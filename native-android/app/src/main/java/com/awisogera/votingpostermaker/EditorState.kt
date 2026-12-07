@@ -69,6 +69,12 @@ data class EditorState(
         )
         return copy(a = nextA, b = nextB)
     }
+
+    /** Exchange only the candidate names; photos and all photo settings stay in place. */
+    fun swapNames(): EditorState = copy(
+        a = a.copy(name = b.name),
+        b = b.copy(name = a.name),
+    )
 }
 
 internal object StateCodec {

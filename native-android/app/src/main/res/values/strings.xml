@@ -157,4 +157,7 @@
     <string name="tutorial_text_options_title">Step 7 of 8 — Choose what to add</string>
     <string name="tutorial_save_hint">Step 8 of 8: Tap Save, then choose Save Poster to finish your design.</string>
 
+    <string name="switch_names">Switch Names</string>
+    <string name="no_names_to_switch">Add at least one candidate name before switching.</string>
+    <string name="names_switched">Candidate names switched.</string>
 </resources>

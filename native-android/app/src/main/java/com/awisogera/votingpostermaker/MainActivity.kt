@@ -244,11 +244,11 @@ class MainActivity : Activity() {
         }
         val titles = listOf(
             R.string.a_photo, R.string.b_photo, R.string.templates,
-            R.string.background_remover, R.string.text, R.string.switch_pictures,
+            R.string.background_remover, R.string.text, R.string.switch_pictures, R.string.switch_names,
         )
         val actions: List<() -> Unit> = listOf(
             { pick(Side.A) }, { pick(Side.B) }, ::showTemplates, ::showRemover, ::showTextTools,
-            ::swapCandidatePhotos,
+            ::swapCandidatePhotos, ::swapCandidateNames,
         )
         for ((index, title) in titles.withIndex()) {
             // Fixed-width tiles live in a horizontal scroller, so every tool remains reachable.
@@ -299,6 +299,17 @@ class MainActivity : Activity() {
         update(state.swapPhotos())
         flush()
         Toast.makeText(this, R.string.pictures_switched, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun swapCandidateNames() {
+        if (!ready || exportActive || pendingNameSide != null) return
+        if (state.a.name.text.isBlank() && state.b.name.text.isBlank()) {
+            notice(R.string.no_names_to_switch)
+            return
+        }
+        update(state.swapNames())
+        flush()
+        Toast.makeText(this, R.string.names_switched, Toast.LENGTH_SHORT).show()
     }
 
     private fun update(next: EditorState, persist: Boolean = true) {
