@@ -21,8 +21,16 @@ internal class SubjectCutout(private val context: Context, private val files: Po
 
     fun process(original: String, segmenter: SubjectSegmenter): Result {
         val bitmap = requireNotNull(files.load(original, 2000))
-        val result = Tasks.await(segmenter.process(InputImage.fromBitmap(bitmap, 0)), 60, TimeUnit.SECONDS)
-        val foreground = result.foregroundBitmap ?: return Result.NoSubject
-        return Result.Ready(files.writeCutout(foreground))
+        try {
+            val result = Tasks.await(segmenter.process(InputImage.fromBitmap(bitmap, 0)), 60, TimeUnit.SECONDS)
+            val foreground = result.foregroundBitmap ?: return Result.NoSubject
+            return try {
+                Result.Ready(files.writeCutout(foreground))
+            } finally {
+                if (foreground !== bitmap && !foreground.isRecycled) foreground.recycle()
+            }
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     }
 }
