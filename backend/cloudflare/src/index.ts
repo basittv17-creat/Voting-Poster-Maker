@@ -227,7 +227,7 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
           `INSERT OR IGNORE INTO coin_transactions(
              id, installation_id, delta, reason, referral_event_id, created_at
            )
-           SELECT ?, referrer_installation_id, coins, 'verified_samsung_referral', id, ?
+           SELECT ?, referrer_installation_id, coins, 'samsung_referral_attributed', id, ?
              FROM referral_events
             WHERE id = ? AND status = 'pending'`,
         ).bind(transactionId, nowSeconds, eventId),
