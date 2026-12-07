@@ -87,7 +87,7 @@ class ReferralWalletActivity : Activity() {
             typeface = Typeface.MONOSPACE
             setTextColor(0xff24163a.toInt())
             setPadding(0, dp(6), 0, dp(8))
-            textIsSelectable = true
+            setTextIsSelectable(true)
         }
         card.addView(codeView)
         linkView = TextView(this).apply {
