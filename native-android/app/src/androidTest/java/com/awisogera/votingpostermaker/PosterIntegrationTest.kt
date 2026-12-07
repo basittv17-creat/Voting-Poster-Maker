@@ -252,6 +252,9 @@ class PosterIntegrationTest {
     @Test fun firstInstallShowsWelcomeAndSkipRemembersChoice() {
         val prefs = context.getSharedPreferences("first-run-tutorial", android.content.Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
+        // Give the first-install scenario an explicitly empty project even when earlier
+        // integration tests have stored candidate photos in the same emulator process.
+        PosterFiles(context).save(EditorState())
         val activity = startEditorWithoutSkippingTutorial()
         try {
             val welcome = activity.getString(R.string.tutorial_welcome_title)
