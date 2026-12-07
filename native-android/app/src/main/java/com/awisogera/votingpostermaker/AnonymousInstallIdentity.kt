@@ -49,7 +49,7 @@ object AnonymousInstallIdentityStore {
             app.contentResolver,
             Settings.Secure.ANDROID_ID,
         ).orEmpty()
-        val source = if (androidId.isBlank()) installationId else "vpm-samsung-v1:$androidId"
+        val source = if (androidId.isBlank()) installationId else "vpm-${BuildConfig.DISTRIBUTION_STORE}-v1:$androidId"
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(source.toByteArray(Charsets.UTF_8))
             .joinToString("") { byte -> "%02x".format(byte) }
