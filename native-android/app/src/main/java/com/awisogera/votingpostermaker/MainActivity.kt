@@ -531,12 +531,16 @@ class MainActivity : Activity() {
             menu.add(0, 2, 1, R.string.language)
             menu.add(0, 3, 2, R.string.tutorial_menu)
             menu.add(0, 4, 3, R.string.privacy_policy)
+            if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+                menu.add(0, 5, 4, R.string.referral_wallet)
+            }
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     1 -> shareApp()
                     2 -> chooseLanguage()
                     3 -> showTutorialWelcome(replay = true)
                     4 -> openPrivacyPolicy()
+                    5 -> startActivity(Intent(this@MainActivity, ReferralWalletActivity::class.java))
                 }
                 true
             }
@@ -564,7 +568,12 @@ class MainActivity : Activity() {
     }
 
     private fun playStoreUrl(): String =
-        "https://play.google.com/store/apps/details?id=$packageName"
+        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+            BuildConfig.GALAXY_STORE_APP_URL.takeIf(String::isNotBlank)
+                ?: getString(R.string.galaxy_store_link_pending)
+        } else {
+            "https://play.google.com/store/apps/details?id=com.awisogera.votingpostermaker"
+        }
 
     private fun shareApp() {
         val intent = Intent(Intent.ACTION_SEND).apply {
