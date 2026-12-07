@@ -1,13 +1,26 @@
 name = "voting-poster-referrals"
 main = "src/index.ts"
 compatibility_date = "2026-12-07"
+workers_dev = true
 
 [vars]
 COINS_PER_REFERRAL = "100"
-ALLOWED_ORIGIN = "*"
+ALLOWED_ORIGIN = "https://voting-poster-referrals.votingpostermaker.workers.dev"
 APK_DOWNLOAD_URL = "https://github.com/basittv17-creat/Voting-Poster-Maker/releases/latest/download/Voting-Poster-Maker-web.apk"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "voting-poster-referrals"
 database_id = "41b3aca4-79f9-4d50-8e28-089e7e2c50d2"
+
+[observability]
+enabled = true
+head_sampling_rate = 0.1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+head_sampling_rate = 0.1
+
+[observability.traces]
+enabled = false
