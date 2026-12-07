@@ -32,7 +32,7 @@
     <string name="wallet_privacy_note">No email or password is needed. A private app installation ID is used for your wallet.</string>
     <string name="wallet_referrer_pending">Install source could not be verified. No referral coins were awarded.</string>
     <string name="wallet_retry">Try again</string>
-    <string name="wallet_referral_credited">Referral verified. The inviter's reward has been added.</string>
+    <string name="wallet_referral_credited">Referral confirmed. The person who shared the link has received the reward.</string>
     <string name="language">Language</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
