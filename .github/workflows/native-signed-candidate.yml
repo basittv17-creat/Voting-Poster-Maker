@@ -187,7 +187,7 @@ jobs:
         with:
           name: voting-poster-maker-kotlin-signed-aab
           if-no-files-found: error
-          path: native-android/app/build/outputs/bundle/release/app-release.aab
+          path: native-android/app/build/outputs/bundle/playRelease/app-play-release.aab
       - name: Upload Kotlin signed APK separately
         uses: actions/upload-artifact@v4
         with:
