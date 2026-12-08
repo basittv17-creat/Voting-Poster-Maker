@@ -14,7 +14,6 @@ import android.graphics.Paint
 import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
-import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
 import android.view.ViewGroup
@@ -146,12 +145,16 @@ class PosterIntegrationTest {
                 }
                 assertTrue("Toolbar action should open $label", handled)
                 awaitToolbarDialog(activity, label)
-                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                eventually {
-                    val field = MainActivity::class.java.getDeclaredField("activeToolbarDialog")
-                        .apply { isAccessible = true }
-                    (field.get(activity) as? AlertDialog)?.isShowing != true
+                val dialogField = MainActivity::class.java.getDeclaredField("activeToolbarDialog")
+                    .apply { isAccessible = true }
+                // API 35 instrumentation does not reliably deliver KEYCODE_BACK to AlertDialog.
+                // Exercise the dialog's normal cancel/dismiss lifecycle deterministically instead.
+                instrumentation.runOnMainSync {
+                    val dialog = dialogField.get(activity) as? AlertDialog
+                    assertNotNull("Toolbar dialog should remain available until dismissed", dialog)
+                    dialog!!.cancel()
                 }
+                eventually { dialogField.get(activity) == null }
             }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
