@@ -262,11 +262,13 @@ class PosterIntegrationTest {
     }
 
     private fun awaitTutorialWelcomeDialog(activity: Activity, expectedTitle: String) {
-        val field = MainActivity::class.java.getDeclaredField("tutorialWelcomeDialog")
+        val dialogField = MainActivity::class.java.getDeclaredField("tutorialWelcomeDialog")
+            .apply { isAccessible = true }
+        val titleField = MainActivity::class.java.getDeclaredField("tutorialWelcomeDialogTitle")
             .apply { isAccessible = true }
         eventually {
-            val dialog = field.get(activity) as? AlertDialog
-            dialog?.isShowing == true && dialog.getTitle()?.toString() == expectedTitle
+            (dialogField.get(activity) as? AlertDialog)?.isShowing == true &&
+                titleField.get(activity) == expectedTitle
         }
     }
 
