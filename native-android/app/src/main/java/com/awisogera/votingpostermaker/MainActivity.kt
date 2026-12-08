@@ -865,6 +865,9 @@ class MainActivity : Activity() {
         openReferralWallet(openShare = true)
     }
 
+    private fun downloadPageUrl(): String =
+        BuildConfig.REFERRAL_API_BASE_URL.trimEnd('/') + "/download"
+
     @Suppress("DEPRECATION")
     private fun pick(side: Side) {
         if (exportActive || pendingNameSide != null) return
@@ -1663,7 +1666,7 @@ class MainActivity : Activity() {
                     type = "image/png"
                     setPackage(packageName)
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_TEXT, getString(R.string.poster_share_message, playStoreUrl()))
+                    putExtra(Intent.EXTRA_TEXT, getString(R.string.poster_share_message, downloadPageUrl()))
                     clipData = ClipData.newRawUri(file.name, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
