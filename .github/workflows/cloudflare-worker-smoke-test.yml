@@ -40,6 +40,18 @@ jobs:
           grep -Fq '"error":"invalid_share_reward"' "$response"
           echo "Poster-share reward endpoint is deployed and rejects incomplete requests without modifying wallet balances."
 
+      - name: Reject non-Web installations before touching D1
+        run: |
+          set -euo pipefail
+          base="https://voting-poster-referrals.votingpostermaker.workers.dev"
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          payload=$(python3 -c 'import json; print(json.dumps({"installationId":"00000000-0000-4000-8000-000000000001","deviceKey":"a"*64,"store":"legacy"}))')
+          status=$(curl -sS -o "$response" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "$payload" "$base/v1/register")
+          test "$status" = "400"
+          grep -Fq '"error":"invalid_installation"' "$response"
+          echo "Worker accepts Web installations only and rejects other store types before any D1 write."
+
       - name: Check referral landing page
         run: |
           set -euo pipefail
