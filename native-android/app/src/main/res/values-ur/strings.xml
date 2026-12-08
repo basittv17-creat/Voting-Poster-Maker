@@ -189,7 +189,7 @@
     <string name="names_switched">امیدواروں کے نام تبدیل ہو گئے ہیں۔</string>
     <string name="privacy_policy">رازداری کی پالیسی</string>
     <string name="privacy_policy_unavailable">رازداری کی پالیسی نہیں کھل سکی۔ براہِ کرم بعد میں دوبارہ کوشش کریں۔</string>
-    <string name="poster_share_message">یہ پوسٹر Voting Poster Maker ایپ سے بنایا گیا ہے۔ ایپ Google Play Store سے ڈاؤن لوڈ کریں: %1$s</string>
+    <string name="poster_share_message">یہ پوسٹر Voting Poster Maker سے بنایا اور شیئر کیا گیا ہے، اور مجھے 10 کوائنز ملے ہیں! کیا آپ بھی کوائنز کمانا چاہتے ہیں؟ نیچے دیے گئے لنک سے ایپ ڈاؤن لوڈ کریں، اپنے پوسٹر بنائیں اور کوائنز کمانا شروع کریں: %1$s</string>
     <string name="model_checking">بیک گراؤنڈ ریموور کی دستیابی چیک ہو رہی ہے…</string>
     <string name="model_downloading_percent">بیک گراؤنڈ ریموور ڈاؤن لوڈ ہو رہا ہے: %1$d%%</string>
     <string name="model_download_paused">ڈاؤن لوڈ رُک گیا ہے۔ انٹرنیٹ کنکشن کا انتظار ہے…</string>
