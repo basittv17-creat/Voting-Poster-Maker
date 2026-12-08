@@ -26,12 +26,12 @@ android {
         buildConfigField(
             "String",
             "REFERRAL_API_BASE_URL",
-            "\"\${providers.gradleProperty("referralApiBaseUrl").orElse("").get()}\"",
+            "\"${providers.gradleProperty("referralApiBaseUrl").orElse("").get()}\"",
         )
         buildConfigField(
             "String",
             "GALAXY_STORE_APP_URL",
-            "\"\${providers.gradleProperty("galaxyStoreAppUrl").orElse("").get()}\"",
+            "\"${providers.gradleProperty("galaxyStoreAppUrl").orElse("").get()}\"",
         )
     }
 
