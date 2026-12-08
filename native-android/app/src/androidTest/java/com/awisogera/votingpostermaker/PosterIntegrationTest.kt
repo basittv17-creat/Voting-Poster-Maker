@@ -299,8 +299,18 @@ class PosterIntegrationTest {
     }
 
     private fun canvas(activity: Activity): PosterCanvasView {
-        val editor = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout
-        return (editor.getChildAt(2) as ViewGroup).getChildAt(0) as PosterCanvasView
+        fun find(view: View): PosterCanvasView? {
+            if (view is PosterCanvasView) return view
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) {
+                    find(view.getChildAt(index))?.let { return it }
+                }
+            }
+            return null
+        }
+        return requireNotNull(find(activity.findViewById(android.R.id.content))) {
+            "PosterCanvasView should exist in the editor hierarchy"
+        }
     }
 
     private fun findEditText(activity: Activity): EditText? {
