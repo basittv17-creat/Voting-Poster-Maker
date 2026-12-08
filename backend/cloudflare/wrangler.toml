@@ -6,7 +6,7 @@ workers_dev = true
 [vars]
 COINS_PER_REFERRAL = "100"
 ALLOWED_ORIGIN = "https://voting-poster-referrals.votingpostermaker.workers.dev"
-APK_DOWNLOAD_URL = "https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.0/Voting-Poster-Maker-web.apk"
+APK_DOWNLOAD_URL = "https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.3/Voting-Poster-Maker-web.apk"
 
 [[d1_databases]]
 binding = "DB"
