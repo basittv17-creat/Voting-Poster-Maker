@@ -257,7 +257,7 @@ class PosterIntegrationTest {
             .apply { isAccessible = true }
         eventually {
             val dialog = field.get(activity) as? AlertDialog
-            dialog?.isShowing == true && dialog.getTitle()?.toString() == expectedTitle
+            dialog?.isShowing == true && MainActivity::class.java.getDeclaredField("activeToolbarDialogTitle").apply { isAccessible = true }.get(activity) == expectedTitle
         }
     }
 
