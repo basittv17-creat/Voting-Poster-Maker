@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           base="https://voting-poster-referrals.votingpostermaker.workers.dev"
-          expected="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.0/Voting-Poster-Maker-web.apk"
+          expected="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.3/Voting-Poster-Maker-web.apk"
           headers=$(mktemp)
           trap 'rm -f "$headers"' EXIT
           status=$(curl --retry 3 --retry-delay 2 --retry-all-errors -sS -D "$headers" -o /dev/null -w '%{http_code}' "$base/apk/latest")
