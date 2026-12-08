@@ -165,6 +165,12 @@ jobs:
             exit 1
           fi
           echo "Samsung APK shared package identity and signing certificate verified."
+          samsung_version_line=$(echo "$samsung_package_line" | sed -n "s/.*versionCode='\\\\([0-9]*\\\\)'.*/\\\\1/p")
+          samsung_name_line=$(echo "$samsung_package_line" | sed -n "s/.*versionName='\\\\([^']*\\\\)'.*/\\\\1/p")
+          if [[ "$samsung_version_line" != "15" || "$samsung_name_line" != "10.5" ]]; then
+            echo "::error::Samsung APK must use shared version 10.5 (versionCode 15)."
+            exit 1
+          fi
           package_line=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$new_apk" | grep -m1 '^package:')
           if [[ "$package_line" != *"name='com.awisogera.votingpostermaker'"* ]]; then
             echo "::error::Unexpected Kotlin application ID."
@@ -237,6 +243,11 @@ jobs:
         with:
           name: voting-poster-maker-web-signed-apk
           if-no-files-found: error
-          path: |
-            native-android/app/build/outputs/apk/web/release/app-web-release.apk
-            native-android/app/build/outputs/apk/samsung/release/app-samsung-release.apk
+          path: native-android/app/build/outputs/apk/web/release/app-web-release.apk
+
+      - name: Upload signed Samsung APK separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: voting-poster-maker-samsung-signed-apk
+          if-no-files-found: error
+          path: native-android/app/build/outputs/apk/samsung/release/app-samsung-release.apk
