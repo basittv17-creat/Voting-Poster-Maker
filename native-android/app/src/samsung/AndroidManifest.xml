@@ -3,6 +3,9 @@
     <!-- Needed only by the Samsung referral edition for its wallet API. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application>
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-6979350155785113~4229037858" />
         <activity
             android:name=".ReferralWalletActivity"
             android:exported="false" />
