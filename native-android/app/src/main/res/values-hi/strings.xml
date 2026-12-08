@@ -217,4 +217,5 @@
     <string name="poster_share_whatsapp_business">WhatsApp Business</string>
     <string name="poster_share_whatsapp_missing">इस डिवाइस पर WhatsApp या WhatsApp Business इंस्टॉल नहीं है।</string>
     <string name="poster_share_reward_note">पोस्टर शेयर करने के लिए WhatsApp या WhatsApp Business चुनें। ऐप पर वापस आने पर 10 कॉइन मिलेंगे। ऐप यह सत्यापित नहीं कर सकता कि संदेश वास्तव में भेजा गया था।</string>
+    <string name="ad_privacy_options">विज्ञापन गोपनीयता विकल्प</string>
 </resources>
