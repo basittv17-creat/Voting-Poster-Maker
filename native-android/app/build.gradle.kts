@@ -10,6 +10,15 @@ val signingProperties = signingFile?.let { file ->
     Properties().apply { file.inputStream().use(::load) }
 }
 
+val referralApiBaseUrl = providers.gradleProperty("referralApiBaseUrl").orNull
+    ?.trim()
+    ?.takeIf(String::isNotBlank)
+    ?: "https://voting-poster-referrals.votingpostermaker.workers.dev"
+
+require(referralApiBaseUrl.startsWith("https://")) {
+    "Referral API must use HTTPS"
+}
+
 android {
     namespace = "com.awisogera.votingpostermaker"
     compileSdk = 36
@@ -23,11 +32,7 @@ android {
         versionCode = 15
         versionName = "10.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField(
-            "String",
-            "REFERRAL_API_BASE_URL",
-            "\"${providers.gradleProperty("referralApiBaseUrl").orElse("").get()}\"",
-        )
+        buildConfigField("String", "REFERRAL_API_BASE_URL", "\"$referralApiBaseUrl\"")
         buildConfigField(
             "String",
             "GALAXY_STORE_APP_URL",
