@@ -189,7 +189,7 @@
     <string name="names_switched">उम्मीदवारों के नाम बदल दिए गए हैं।</string>
     <string name="privacy_policy">गोपनीयता नीति</string>
     <string name="privacy_policy_unavailable">गोपनीयता नीति नहीं खुल सकी। कृपया बाद में फिर कोशिश करें।</string>
-    <string name="poster_share_message">यह पोस्टर Voting Poster Maker ऐप से बनाया गया है। ऐप को Google Play Store से डाउनलोड करें: %1$s</string>
+    <string name="poster_share_message">यह पोस्टर Voting Poster Maker से बनाया और शेयर किया गया है, और मुझे 10 कॉइन मिले हैं! क्या आप भी कॉइन कमाना चाहते हैं? नीचे दिए गए लिंक से ऐप डाउनलोड करें, अपने पोस्टर बनाएं और कॉइन कमाना शुरू करें: %1$s</string>
     <string name="model_checking">बैकग्राउंड रिमूवर की उपलब्धता जाँची जा रही है…</string>
     <string name="model_downloading_percent">बैकग्राउंड रिमूवर डाउनलोड हो रहा है: %1$d%%</string>
     <string name="model_download_paused">डाउनलोड रुका हुआ है। इंटरनेट कनेक्शन का इंतज़ार है…</string>
