@@ -137,7 +137,7 @@ class PosterIntegrationTest {
         val activity = openEditor()
         try {
             eventually { toolbar(activity).getChildAt(2).isEnabled }
-            val panels = listOf(R.string.templates, R.string.background_remover, R.string.add_text)
+            val panels = listOf(R.string.templates, R.string.background_remover, R.string.text)
             for ((offset, title) in panels.withIndex()) {
                 val label = activity.getString(title)
                 var handled = false
