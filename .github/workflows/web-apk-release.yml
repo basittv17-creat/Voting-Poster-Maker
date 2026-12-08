@@ -151,8 +151,31 @@ jobs:
           path: |
             native-android/dist/Voting-Poster-Maker-web.apk
             native-android/dist/Voting-Poster-Maker-web.apk.sha256
+      - name: Check whether this Web APK version is already published
+        id: release-check
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const tag = "web-v1.0.3";
+            try {
+              const { data } = await github.rest.repos.getReleaseByTag({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag
+              });
+              core.setOutput("already_published", "true");
+              core.info(`Release ${tag} already exists: ${data.html_url}. Keeping the published, verified APK immutable.`);
+            } catch (error) {
+              if (error.status === 404) {
+                core.setOutput("already_published", "false");
+                core.info(`Release ${tag} does not exist; it can be created.`);
+              } else {
+                throw error;
+              }
+            }
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        if: steps.release-check.outputs.already_published != 'true'
+        uses: softprops/action-gh-release@v3.0.5
         with:
           tag_name: web-v1.0.3
           target_commitish: ${{ github.sha }}
