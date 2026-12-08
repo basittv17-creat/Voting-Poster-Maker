@@ -58,8 +58,10 @@ jobs:
   device-tests:
     name: Device tests (${{ matrix.flavor }})
     runs-on: ubuntu-latest
+    needs: build
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - flavor: Play
@@ -86,7 +88,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
           working-directory: native-android
           script: ./gradlew --no-daemon ${{ matrix.task }}
       - uses: actions/upload-artifact@v4
