@@ -257,7 +257,16 @@ class PosterIntegrationTest {
             .apply { isAccessible = true }
         eventually {
             val dialog = field.get(activity) as? AlertDialog
-            dialog?.isShowing == true && dialog.title?.toString() == expectedTitle
+            dialog?.isShowing == true && dialog.getTitle()?.toString() == expectedTitle
+        }
+    }
+
+    private fun awaitTutorialWelcomeDialog(activity: Activity, expectedTitle: String) {
+        val field = MainActivity::class.java.getDeclaredField("tutorialWelcomeDialog")
+            .apply { isAccessible = true }
+        eventually {
+            val dialog = field.get(activity) as? AlertDialog
+            dialog?.isShowing == true && dialog.getTitle()?.toString() == expectedTitle
         }
     }
 
@@ -270,7 +279,7 @@ class PosterIntegrationTest {
         val activity = startEditorWithoutSkippingTutorial()
         try {
             val welcome = activity.getString(R.string.tutorial_welcome_title)
-            awaitDialogText(welcome)
+            awaitTutorialWelcomeDialog(activity, welcome)
 
             // Exercise the actual AlertDialog negative button directly. Accessibility
             // node IDs/text are inconsistent on some API 35 emulator images.
