@@ -94,7 +94,15 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
           working-directory: native-android
-          script: ./gradlew --no-daemon ${{ matrix.task }}
+          script: |
+            set +e
+            ./gradlew --no-daemon ${{ matrix.task }}
+            test_status=$?
+            if [ "$test_status" -ne 0 ]; then
+              echo "===== Android instrumentation XML failure details ====="
+              find app/build/outputs/androidTest-results/connected -type f -name '*.xml' -print -exec cat {} \\;
+            fi
+            exit "$test_status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
