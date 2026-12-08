@@ -18,21 +18,20 @@ android {
         applicationId = "com.awisogera.votingpostermaker"
         minSdk = 24
         targetSdk = 36
-        // Play and Web use the same application ID so the signed Web build can update
-        // the installed app. Keep Web versionCode above the current Play version. Samsung
-        // remains a separate store-specific package.
-        versionCode = 14
-        versionName = "10.4"
+        // All distribution flavors share one install identity and coordinated version.
+        // Increment this shared versionCode for every cross-store release.
+        versionCode = 15
+        versionName = "10.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(
             "String",
             "REFERRAL_API_BASE_URL",
-            "\"${providers.gradleProperty("referralApiBaseUrl").orElse("").get()}\"",
+            "\"\${providers.gradleProperty("referralApiBaseUrl").orElse("").get()}\"",
         )
         buildConfigField(
             "String",
             "GALAXY_STORE_APP_URL",
-            "\"${providers.gradleProperty("galaxyStoreAppUrl").orElse("").get()}\"",
+            "\"\${providers.gradleProperty("galaxyStoreAppUrl").orElse("").get()}\"",
         )
     }
 
@@ -48,15 +47,11 @@ android {
         }
         create("samsung") {
             dimension = "distribution"
-            applicationIdSuffix = ".samsung"
-            versionCode = 1
-            versionName = "1.0.0"
+            // Intentionally no applicationIdSuffix: Samsung and Play are the same app.
             buildConfigField("String", "DISTRIBUTION_STORE", "\"samsung\"")
         }
         create("web") {
             dimension = "distribution"
-            versionCode = 15
-            versionName = "10.5"
             buildConfigField("String", "DISTRIBUTION_STORE", "\"web\"")
         }
     }
