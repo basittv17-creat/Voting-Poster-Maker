@@ -100,7 +100,9 @@ jobs:
             test_status=$?
             if [ "$test_status" -ne 0 ]; then
               echo "===== Android instrumentation XML failure details ====="
-              find app/build/outputs/androidTest-results/connected -type f -name '*.xml' -print -exec cat {} \\;
+              find app/build/outputs/androidTest-results/connected -type f -name '*.xml' -print -exec cat {} +
+              echo "===== Recent Android crash diagnostics ====="
+              adb logcat -d -t 1200 2>/dev/null | grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in|Fatal signal|Process .* has died" | tail -100 || true
             fi
             exit "$test_status"
       - uses: actions/upload-artifact@v4
