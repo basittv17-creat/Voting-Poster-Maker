@@ -150,8 +150,10 @@ jobs:
           fi
           echo "Google Play target API verified: $target_line"
           permission_report=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$new_apk")
+          # Internet is intentionally allowed for the ML Kit subject-segmentation model download.
+          # Poster images remain on-device; broad storage, camera, microphone and location
+          # permissions remain disallowed.
           for permission in \
-            android.permission.INTERNET \
             android.permission.READ_EXTERNAL_STORAGE \
             android.permission.WRITE_EXTERNAL_STORAGE \
             android.permission.READ_MEDIA_IMAGES \
@@ -167,7 +169,8 @@ jobs:
               exit 1
             fi
           done
-          echo "Least-privilege manifest verified: no network, broad media/storage, camera, microphone or location permission."
+          grep -Fq "android.permission.INTERNET" <<< "$permission_report"
+          echo "Manifest verified: Internet enabled for model download; broad media/storage, camera, microphone and location permissions remain absent."
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$new_apk"
           bash scripts/check-16kb-alignment.sh "$new_apk"
           wc -c "$new_apk" "$new_aab"
