@@ -102,7 +102,7 @@ jobs:
           path: native-android/app/build/outputs/androidTest-results/connected/**/*.xml
 
   signed:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/samsung-referral-wallet'
     needs: build
     uses: ./.github/workflows/native-signed-candidate.yml
     secrets:
