@@ -19,7 +19,7 @@ android {
         minSdk = 24
         targetSdk = 36
         // All distribution flavors share one install identity and coordinated version.
-        // Increment this shared versionCode for every cross-store release.
+        // Increment this shared versionCode for every cross-store release; never reset it per flavor.
         versionCode = 15
         versionName = "10.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
