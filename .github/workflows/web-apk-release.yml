@@ -173,8 +173,20 @@ jobs:
                 throw error;
               }
             }
-      - name: Publish GitHub Release
+      - name: Check release token permission
+        id: release-token
         if: steps.release-check.outputs.already_published != 'true'
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [[ -n "${RELEASE_TOKEN:-}" ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Add repository secret RELEASE_TOKEN with Contents: write and Workflows: write to publish new release tags from this feature branch."
+          fi
+      - name: Publish GitHub Release
+        if: steps.release-check.outputs.already_published != 'true' && steps.release-token.outputs.available == 'true'
         uses: softprops/action-gh-release@v3.0.5
         with:
           tag_name: web-v1.0.4
@@ -191,6 +203,7 @@ jobs:
             Install only on Android devices, and verify the APK checksum when possible.
           draft: false
           prerelease: false
+          token: ${{ secrets.RELEASE_TOKEN }}
           files: |
             native-android/dist/Voting-Poster-Maker-web.apk
             native-android/dist/Voting-Poster-Maker-web.apk.sha256
