@@ -189,7 +189,7 @@
     <string name="names_switched">Candidate names switched.</string>
     <string name="privacy_policy">Privacy Policy</string>
     <string name="privacy_policy_unavailable">Could not open the privacy policy. Please try again later.</string>
-    <string name="poster_share_message">This poster was created with Voting Poster Maker. Download the app from Google Play: %1$s</string>
+    <string name="poster_share_message">This poster was created and shared with Voting Poster Maker, and I earned 10 coins! Want to earn coins too? Download the app using the link below, create your own posters, and start earning coins: %1$s</string>
     <string name="model_checking">Checking background remover availability…</string>
     <string name="model_downloading_percent">Downloading background remover: %1$d%%</string>
     <string name="model_download_paused">Download paused. Waiting for an internet connection…</string>
