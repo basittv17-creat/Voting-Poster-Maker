@@ -58,6 +58,9 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
 import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
@@ -113,6 +116,8 @@ class MainActivity : Activity() {
     private var bannerAdView: AdView? = null
     private var interstitialAd: InterstitialAd? = null
     private var interstitialAdLoading = false
+    private var consentInformation: ConsentInformation? = null
+    private var privacyOptionsRequired = false
     private val liveWalletRequestActive = AtomicBoolean(false)
     private val liveWalletWorker = Executors.newSingleThreadExecutor()
     private val liveWalletPoll = object : Runnable {
@@ -446,6 +451,51 @@ class MainActivity : Activity() {
 
     private fun initializeAdMob() {
         if (BuildConfig.DISTRIBUTION_STORE != "samsung") return
+
+        val consent = UserMessagingPlatform.getConsentInformation(this)
+        consentInformation = consent
+        val parameters = ConsentRequestParameters.Builder().build()
+        consent.requestConsentInfoUpdate(
+            this,
+            parameters,
+            {
+                refreshPrivacyOptionsRequirement()
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) {
+                    refreshPrivacyOptionsRequirement()
+                    if (consent.canRequestAds()) initializeMobileAdsSdk()
+                }
+            },
+            {
+                refreshPrivacyOptionsRequirement()
+                // UMP can still use a valid consent choice from the prior session after a network error.
+                if (consent.canRequestAds()) initializeMobileAdsSdk()
+            },
+        )
+    }
+
+    private fun refreshPrivacyOptionsRequirement() {
+        privacyOptionsRequired = consentInformation?.privacyOptionsRequirementStatus ==
+            ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+    }
+
+    private fun showAdPrivacyOptions() {
+        val consent = consentInformation ?: return
+        UserMessagingPlatform.showPrivacyOptionsForm(this) {
+            refreshPrivacyOptionsRequirement()
+            if (consent.canRequestAds()) {
+                initializeMobileAdsSdk()
+            } else {
+                interstitialAd = null
+                bannerAdContainer?.visibility = View.GONE
+                bannerAdView?.pause()
+            }
+        }
+    }
+
+    private fun initializeMobileAdsSdk() {
+        if (BuildConfig.DISTRIBUTION_STORE != "samsung" ||
+            consentInformation?.canRequestAds() != true
+        ) return
         if (adsSdkInitialized) {
             loadBannerAd()
             loadInterstitialAd()
@@ -457,7 +507,7 @@ class MainActivity : Activity() {
             adsSdkInitialized = true
             adsSdkInitializing = false
             main.post {
-                if (!isDestroyed) {
+                if (!isDestroyed && consentInformation?.canRequestAds() == true) {
                     loadBannerAd()
                     loadInterstitialAd()
                 }
@@ -743,7 +793,10 @@ class MainActivity : Activity() {
             }
             menu.add(0, 2, 3, R.string.language)
             menu.add(0, 3, 4, R.string.tutorial_menu)
-            menu.add(0, 4, 5, R.string.privacy_policy)
+            if (BuildConfig.DISTRIBUTION_STORE == "samsung" && privacyOptionsRequired) {
+                menu.add(0, 7, 5, R.string.ad_privacy_options)
+            }
+            menu.add(0, 4, 6, R.string.privacy_policy)
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     1 -> shareApp()
@@ -752,6 +805,7 @@ class MainActivity : Activity() {
                     4 -> openPrivacyPolicy()
                     5 -> openReferralWallet()
                     6 -> openReferralWallet(openWithdrawal = true)
+                    7 -> showAdPrivacyOptions()
                 }
                 true
             }
