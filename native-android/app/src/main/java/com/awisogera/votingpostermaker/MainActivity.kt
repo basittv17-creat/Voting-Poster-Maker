@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     private lateinit var state: EditorState
     private var tutorialStep = TUTORIAL_NONE
     private var tutorialWelcomeDialog: AlertDialog? = null
+    private var tutorialWelcomeDialogTitle: String? = null
     private var activeToolbarDialog: AlertDialog? = null
     private var activeToolbarDialogTitle: String? = null
     private var tutorialBannerVisible = false
@@ -468,14 +469,18 @@ class MainActivity : Activity() {
         if (replay) tutorialPrefs.edit().putBoolean("completed", false).apply()
         tutorialStep = TUTORIAL_NONE
         tutorialWelcomeDialog?.dismiss()
+        tutorialWelcomeDialogTitle = getString(R.string.tutorial_welcome_title)
         tutorialWelcomeDialog = AlertDialog.Builder(this)
-            .setTitle(R.string.tutorial_welcome_title)
+            .setTitle(requireNotNull(tutorialWelcomeDialogTitle))
             .setMessage(R.string.tutorial_welcome_message)
             .setPositiveButton(R.string.tutorial_next) { _, _ -> showTutorialStep(TUTORIAL_A_PHOTO) }
             .setNegativeButton(R.string.tutorial_skip) { _, _ -> completeTutorial() }
             .show().also { dialog ->
                 dialog.setOnDismissListener {
-                    if (tutorialWelcomeDialog === dialog) tutorialWelcomeDialog = null
+                    if (tutorialWelcomeDialog === dialog) {
+                        tutorialWelcomeDialog = null
+                        tutorialWelcomeDialogTitle = null
+                    }
                 }
             }
     }
