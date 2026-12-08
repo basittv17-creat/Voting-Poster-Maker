@@ -56,7 +56,18 @@ jobs:
             native-android/app/build/test-results/testWebReleaseUnitTest/*.xml
 
   device-tests:
+    name: Device tests (${{ matrix.flavor }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flavor: Play
+            task: connectedPlayDebugAndroidTest
+          - flavor: Samsung
+            task: connectedSamsungDebugAndroidTest
+          - flavor: Web
+            task: connectedWebDebugAndroidTest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -75,12 +86,13 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: native-android
-          script: ./gradlew --no-daemon connectedPlayDebugAndroidTest connectedSamsungDebugAndroidTest connectedWebDebugAndroidTest
+          script: ./gradlew --no-daemon ${{ matrix.task }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-device-test-results
+          name: native-device-test-results-${{ matrix.flavor }}
           path: native-android/app/build/outputs/androidTest-results/connected/**/*.xml
 
   signed:
