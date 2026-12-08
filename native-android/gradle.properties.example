@@ -1,6 +1,7 @@
 # Copy the needed values into native-android/gradle.properties.
 # The Play edition ignores these values.
 # Use your deployed Cloudflare Worker HTTPS URL only after backend setup.
-referralApiBaseUrl=
+# Optional override; the Android build defaults to the deployed Worker URL.
+# referralApiBaseUrl=https://voting-poster-referrals.votingpostermaker.workers.dev
 # Optional final Samsung Galaxy Store listing URL, after app registration.
 galaxyStoreAppUrl=
