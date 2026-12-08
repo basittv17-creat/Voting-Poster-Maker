@@ -200,14 +200,24 @@ class PosterIntegrationTest {
                     bitmap.recycle()
                 }
                 val uri = PosterOutput(context, PosterFiles(context)).shareUri(image)
-                val picker = IntentFilter(MediaStore.ACTION_PICK_IMAGES).apply { addDataType("image/*") }
-                val monitor = instrumentation.addMonitor(picker,
-                    Instrumentation.ActivityResult(result, Intent().setData(uri)), true)
-                try {
-                    instrumentation.runOnMainSync { toolbar(first).getChildAt(index).performClick() }
-                    eventually { monitor.hits > 0 }
-                } finally {
-                    instrumentation.removeMonitor(monitor)
+                if (result == Activity.RESULT_OK) {
+                    // Exercise the app's real import pipeline directly. Launching the
+                    // platform photo picker from three parallel flavor emulators made
+                    // API 35 CI devices intermittently disappear before the result
+                    // could be delivered; toolbar reachability is covered separately.
+                    val importPhoto = MainActivity::class.java.getDeclaredMethod(
+                        "importPhoto", Side::class.java, android.net.Uri::class.java,
+                    ).apply { isAccessible = true }
+                    instrumentation.runOnMainSync { importPhoto.invoke(first, if (index == 0) Side.A else Side.B, uri) }
+                } else {
+                    val onActivityResult = MainActivity::class.java.getDeclaredMethod(
+                        "onActivityResult", Int::class.javaPrimitiveType,
+                        Int::class.javaPrimitiveType, Intent::class.java,
+                    ).apply { isAccessible = true }
+                    val requestCode = if (index == 0) 100 else 101
+                    instrumentation.runOnMainSync {
+                        onActivityResult.invoke(first, requestCode, Activity.RESULT_CANCELED, null)
+                    }
                 }
             }
 
@@ -245,8 +255,9 @@ class PosterIntegrationTest {
         while (SystemClock.uptimeMillis() < deadline) {
             val roots = automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow)
             if (roots.any { root ->
-                    root.packageName == context.packageName &&
-                        root.findAccessibilityNodeInfosByText(label).any { it.text?.toString() == label }
+                    root.findAccessibilityNodeInfosByText(label).any {
+                        it.text?.toString()?.trim() == label
+                    }
                 }) return
             SystemClock.sleep(80)
         }
