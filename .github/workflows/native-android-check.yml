@@ -16,6 +16,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: native-android
@@ -62,6 +63,7 @@ jobs:
   device-tests:
     name: Device tests (${{ matrix.flavor }})
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: build
     strategy:
       fail-fast: false
