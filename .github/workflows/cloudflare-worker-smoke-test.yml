@@ -19,7 +19,6 @@ jobs:
         run: |
           set -euo pipefail
           base="https://voting-poster-referrals.votingpostermaker.workers.dev"
-          apk="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.4/Voting-Poster-Maker-web.apk"
           health=$(curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$base/health")
           HEALTH_JSON="$health" python3 - <<'PY'
           import json, os
@@ -29,6 +28,7 @@ jobs:
           assert data.get("database") == "connected", data
           print("Worker health and D1 connectivity verified.")
           PY
+
       - name: Check poster reward endpoint validation without changing wallet data
         run: |
           set -euo pipefail
@@ -48,17 +48,19 @@ jobs:
           grep -Fq "ABCD2345" <<< "$page"
           grep -Fq "Download Android APK" <<< "$page"
           echo "Referral code display and APK button verified."
+
       - name: Check APK redirect and published asset
         run: |
           set -euo pipefail
           base="https://voting-poster-referrals.votingpostermaker.workers.dev"
-          expected="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.4/Voting-Poster-Maker-web.apk"
           headers=$(mktemp)
           trap 'rm -f "$headers"' EXIT
           status=$(curl --retry 3 --retry-delay 2 --retry-all-errors -sS -D "$headers" -o /dev/null -w '%{http_code}' "$base/apk/latest")
           test "$status" = "302"
           location=$(awk 'BEGIN{IGNORECASE=1} /^location:/{sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit}' "$headers")
+          expected=$(curl --retry 3 --retry-delay 2 --retry-all-errors -fsS https://api.github.com/repos/basittv17-creat/Voting-Poster-Maker/releases/latest | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name") == "Voting-Poster-Maker-web.apk"), ""))')
+          test -n "$expected"
           test "$location" = "$expected"
           asset_status=$(curl --retry 20 --retry-delay 5 --retry-all-errors -sS -L -o /dev/null -w '%{http_code}' "$expected")
           test "$asset_status" = "200"
-          echo "Worker redirects to the published signed APK; GitHub asset returns HTTP 200."
+          echo "Worker redirects to the latest published signed Web APK; GitHub asset returns HTTP 200."

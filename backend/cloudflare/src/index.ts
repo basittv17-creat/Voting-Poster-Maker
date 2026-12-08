@@ -1,7 +1,6 @@
 export interface Env {
   DB: D1Database;
   APK_DOWNLOAD_URL?: string;
-  GALAXY_STORE_URL?: string;
   COINS_PER_REFERRAL?: string;
   ALLOWED_ORIGIN?: string;
 }
@@ -10,10 +9,6 @@ type RegisterBody = {
   installationId?: unknown;
   deviceKey?: unknown;
   store?: unknown;
-  referrerStatus?: unknown;
-  rawReferrer?: unknown;
-  clickTimestampSeconds?: unknown;
-  installBeginTimestampSeconds?: unknown;
   referralCode?: unknown;
 };
 
@@ -21,13 +16,11 @@ type WalletRow = {
   installation_id: string;
   referral_code: string;
   balance: number;
-  store: "samsung" | "web";
+  store: string;
 };
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_BODY_BYTES = 8_192;
-const MAX_REFERRER_AGE_SECONDS = 7 * 24 * 60 * 60;
-const MAX_CLOCK_SKEW_SECONDS = 5 * 60;
 
 function json(data: unknown, status = 200, origin = "*"): Response {
   return new Response(JSON.stringify(data), {
@@ -52,56 +45,10 @@ function isDeviceKey(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{64}$/i.test(value);
 }
 
-function parseReferralCode(raw: unknown): string | null {
-  if (typeof raw !== "string" || raw.length > 2_048) return null;
-  const candidates = [raw, decodeURIComponentSafe(raw)];
-  for (const candidate of candidates) {
-    const params = new URLSearchParams(candidate.replace(/^\?/, ""));
-    const nested = params.get("referrer");
-    if (nested) {
-      const code = new URLSearchParams(nested).get("ref");
-      if (code && /^[A-Z2-9]{6,12}$/i.test(code)) return code.toUpperCase();
-    }
-    const direct = params.get("ref");
-    if (direct && /^[A-Z2-9]{6,12}$/i.test(direct)) return direct.toUpperCase();
-  }
-  return null;
-}
-
-function decodeURIComponentSafe(value: string): string {
-  try { return decodeURIComponent(value); } catch { return value; }
-}
-
-function attributionIsPlausible(body: RegisterBody, nowSeconds: number): boolean {
-  if (body.referrerStatus !== "available") return false;
-  const click = Number(body.clickTimestampSeconds);
-  const install = Number(body.installBeginTimestampSeconds);
-  if (!Number.isSafeInteger(click) || !Number.isSafeInteger(install)) return false;
-  if (click <= 0 || install <= 0) return false;
-  if (click > nowSeconds + MAX_CLOCK_SKEW_SECONDS ||
-      install > nowSeconds + MAX_CLOCK_SKEW_SECONDS) return false;
-  if (install < click || install - click > MAX_REFERRER_AGE_SECONDS) return false;
-  return parseReferralCode(body.rawReferrer) !== null;
-}
-
-function referralUrl(env: Env, code: string, requestUrl: string, store: string): string | null {
-  if (store === "web") {
-    const url = new URL("/download", requestUrl);
-    url.searchParams.set("ref", code);
-    return url.toString();
-  }
-  if (!env.GALAXY_STORE_URL || env.GALAXY_STORE_URL.includes("REPLACE_WITH")) return null;
-  try {
-    const url = new URL(env.GALAXY_STORE_URL);
-    if (url.protocol !== "https:") return null;
-    // The referrer payload is parsed by Samsung's Install Referrer service
-    // after the Galaxy Store install. The real app detail URL is set in the
-    // Worker environment after Seller Portal creates the app listing.
-    url.searchParams.set("referrer", `ref=${code}`);
-    return url.toString();
-  } catch {
-    return null;
-  }
+function referralUrl(code: string, requestUrl: string): string {
+  const url = new URL("/download", requestUrl);
+  url.searchParams.set("ref", code);
+  return url.toString();
 }
 
 function randomCode(): string {
@@ -151,7 +98,7 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
     return json({ ok: false, error: "invalid_json" }, 400, origin);
   }
 
-  if (!isUuid(body.installationId) || !isDeviceKey(body.deviceKey) || !(body.store === "samsung" || body.store === "web")) {
+  if (!isUuid(body.installationId) || !isDeviceKey(body.deviceKey) || body.store !== "web") {
     return json({ ok: false, error: "invalid_installation" }, 400, origin);
   }
 
@@ -210,69 +157,7 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
         WHERE i.device_key = ? LIMIT 1`,
     ).bind(body.deviceKey).first<WalletRow>();
 
-    const codeFromStore = body.store === "samsung" && attributionIsPlausible(body, nowSeconds)
-      ? parseReferralCode(body.rawReferrer)
-      : null;
-
-    if (wallet && codeFromStore) {
-      const coins = Math.max(1, Math.min(10_000, Number(env.COINS_PER_REFERRAL) || 100));
-      const eventId = crypto.randomUUID();
-      const transactionId = crypto.randomUUID();
-      await env.DB.batch([
-        // UNIQUE(referred_installation_id) plus INSERT SELECT prevents repeat credit.
-        env.DB.prepare(
-          `INSERT OR IGNORE INTO referral_events(
-             id, referrer_installation_id, referred_installation_id, referrer_code,
-             coins, status, created_at
-           )
-           SELECT ?, owner.installation_id, ?, owner.referral_code, ?, 'pending', ?
-             FROM installations owner
-            WHERE owner.referral_code = ?
-              AND owner.store = 'samsung'
-              AND owner.installation_id <> ?
-              AND EXISTS(SELECT 1 FROM installations referred WHERE referred.installation_id = ?)
-              AND NOT EXISTS(
-                SELECT 1 FROM referral_events prior
-                 WHERE prior.referred_installation_id = ?
-              )`,
-        ).bind(
-          eventId, wallet.installation_id, coins, nowSeconds, codeFromStore,
-          wallet.installation_id, wallet.installation_id, wallet.installation_id,
-        ),
-        env.DB.prepare(
-          `INSERT OR IGNORE INTO coin_transactions(
-             id, installation_id, delta, reason, referral_event_id, created_at
-           )
-           SELECT ?, referrer_installation_id, coins, 'samsung_referral_attributed', id, ?
-             FROM referral_events
-            WHERE id = ? AND status = 'pending'`,
-        ).bind(transactionId, nowSeconds, eventId),
-        env.DB.prepare(
-          `UPDATE wallets
-              SET balance = balance + (
-                SELECT coins FROM referral_events WHERE id = ? AND status = 'pending'
-              ), updated_at = ?
-            WHERE installation_id = (
-              SELECT referrer_installation_id FROM referral_events WHERE id = ? AND status = 'pending'
-            )
-              AND EXISTS(SELECT 1 FROM coin_transactions WHERE referral_event_id = ?)`,
-        ).bind(eventId, nowSeconds, eventId, eventId),
-        env.DB.prepare(
-          `UPDATE referral_events SET status = 'credited', credited_at = ?
-            WHERE id = ? AND status = 'pending'
-              AND EXISTS(SELECT 1 FROM coin_transactions WHERE referral_event_id = ?)`,
-        ).bind(nowSeconds, eventId, eventId),
-      ]);
-
-      const event = await env.DB.prepare(
-        "SELECT status FROM referral_events WHERE referred_installation_id = ?",
-      ).bind(wallet.installation_id).first<{ status: string }>();
-      referralStatus = event?.status ?? "rejected";
-    } else if (body.referrerStatus === "available") {
-      referralStatus = "invalid_or_unmatched";
-    } else {
-      referralStatus = "unattributed";
-    }
+    referralStatus = "unattributed";
   }
 
   if (!wallet) return json({ ok: false, error: "wallet_unavailable" }, 503, origin);
@@ -284,7 +169,7 @@ async function register(request: Request, env: Env, origin: string): Promise<Res
     installationId: latest.installation_id,
     referralCode: latest.referral_code,
     balance: latest.balance,
-    referralUrl: referralUrl(env, latest.referral_code, request.url, String(body.store)),
+    referralUrl: referralUrl(latest.referral_code, request.url),
     referralStatus,
   }, 200, origin);
 }
@@ -384,7 +269,7 @@ async function attributeWebReferral(request: Request, env: Env, origin: string):
     installationId: latest.installation_id,
     referralCode: latest.referral_code,
     balance: latest.balance,
-    referralUrl: referralUrl(env, latest.referral_code, request.url, "web"),
+    referralUrl: referralUrl(latest.referral_code, request.url),
     referralStatus: status,
   }, 200, origin);
 }
@@ -422,14 +307,14 @@ async function posterShareReward(request: Request, env: Env, origin: string): Pr
   } catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
 
   if (!isUuid(body.installationId) || !isDeviceKey(body.deviceKey) ||
-      !isUuid(body.eventId) || (body.store !== "web" && body.store !== "samsung")) {
+      !isUuid(body.eventId) || body.store !== "web") {
     return json({ ok: false, error: "invalid_share_reward" }, 400, origin);
   }
 
   const installation = await env.DB.prepare(
     `SELECT installation_id FROM installations
-      WHERE installation_id = ? AND device_key = ? AND store = ?`,
-  ).bind(body.installationId, body.deviceKey, body.store).first<{ installation_id: string }>();
+      WHERE installation_id = ? AND device_key = ? AND store = 'web'`,
+  ).bind(body.installationId, body.deviceKey).first<{ installation_id: string }>();
   if (!installation) return json({ ok: false, error: "wallet_not_found" }, 404, origin);
 
   const existing = await env.DB.prepare(
@@ -444,10 +329,10 @@ async function posterShareReward(request: Request, env: Env, origin: string): Pr
         `INSERT OR IGNORE INTO coin_transactions(id, installation_id, delta, reason, created_at)
          SELECT ?, installation_id, 10, 'poster_share_action', ?
            FROM installations
-          WHERE installation_id = ? AND device_key = ? AND store = ?
+          WHERE installation_id = ? AND device_key = ? AND store = 'web'
             AND (SELECT COUNT(*) FROM coin_transactions
                   WHERE installation_id = ? AND reason = 'poster_share_action' AND created_at >= ?) < 20`,
-      ).bind(body.eventId, nowSeconds, body.installationId, body.deviceKey, body.store, body.installationId, dayStart),
+      ).bind(body.eventId, nowSeconds, body.installationId, body.deviceKey, body.installationId, dayStart),
       env.DB.prepare(
         `UPDATE wallets SET balance = balance + 10, updated_at = ?
           WHERE installation_id = ? AND changes() > 0`,
@@ -469,7 +354,7 @@ async function posterShareReward(request: Request, env: Env, origin: string): Pr
     installationId: latest.installation_id,
     referralCode: latest.referral_code,
     balance: latest.balance,
-    referralUrl: referralUrl(env, latest.referral_code, request.url, String(body.store)),
+    referralUrl: referralUrl(latest.referral_code, request.url),
     referralStatus: "poster_share_credited",
     rewardedCoins: 10,
   }, 200, origin);
@@ -489,7 +374,7 @@ async function getWalletRoute(request: Request, env: Env, url: URL, origin: stri
   ).bind(installationId, deviceKey).first<WalletRow & { device_key: string }>();
 
   if (!wallet) return json({ ok: false, error: "wallet_not_found" }, 404, origin);
-  const requestedStore = request.headers.get("X-App-Store") || "samsung";
+  const requestedStore = request.headers.get("X-App-Store") || "web";
   if (requestedStore !== wallet.store) {
     return json({ ok: false, error: "installation_store_mismatch" }, 403, origin);
   }
@@ -498,7 +383,7 @@ async function getWalletRoute(request: Request, env: Env, url: URL, origin: stri
     installationId: wallet.installation_id,
     referralCode: wallet.referral_code,
     balance: wallet.balance,
-    referralUrl: referralUrl(env, wallet.referral_code, request.url, request.headers.get("X-App-Store") || "samsung"),
+    referralUrl: referralUrl(wallet.referral_code, request.url),
     referralStatus: "refreshed",
   }, 200, origin);
 }
