@@ -137,18 +137,21 @@ class PosterIntegrationTest {
         val activity = openEditor()
         try {
             eventually { toolbar(activity).getChildAt(2).isEnabled }
-            val automation = instrumentation.uiAutomation
-            automation.serviceInfo = automation.serviceInfo.apply {
-                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
-                    AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-            }
             val panels = listOf(R.string.templates, R.string.background_remover, R.string.add_text)
             for ((offset, title) in panels.withIndex()) {
                 val label = activity.getString(title)
-                instrumentation.runOnMainSync { toolbar(activity).getChildAt(offset + 2).performClick() }
-                awaitDialogText(label)
+                var handled = false
+                instrumentation.runOnMainSync {
+                    handled = toolbar(activity).getChildAt(offset + 2).performClick()
+                }
+                assertTrue("Toolbar action should open $label", handled)
+                awaitToolbarDialog(activity, label)
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                instrumentation.waitForIdleSync()
+                eventually {
+                    val field = MainActivity::class.java.getDeclaredField("activeToolbarDialog")
+                        .apply { isAccessible = true }
+                    (field.get(activity) as? AlertDialog)?.isShowing != true
+                }
             }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
@@ -249,19 +252,13 @@ class PosterIntegrationTest {
         }
     }
 
-    private fun awaitDialogText(label: String) {
-        val automation = instrumentation.uiAutomation
-        val deadline = SystemClock.uptimeMillis() + 8000L
-        while (SystemClock.uptimeMillis() < deadline) {
-            val roots = automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow)
-            if (roots.any { root ->
-                    root.findAccessibilityNodeInfosByText(label).any {
-                        it.text?.toString()?.trim() == label
-                    }
-                }) return
-            SystemClock.sleep(80)
+    private fun awaitToolbarDialog(activity: Activity, expectedTitle: String) {
+        val field = MainActivity::class.java.getDeclaredField("activeToolbarDialog")
+            .apply { isAccessible = true }
+        eventually {
+            val dialog = field.get(activity) as? AlertDialog
+            dialog?.isShowing == true && dialog.title?.toString() == expectedTitle
         }
-        throw AssertionError("Expected dialog text: $label")
     }
 
     @Test fun firstInstallShowsWelcomeAndSkipRemembersChoice() {
