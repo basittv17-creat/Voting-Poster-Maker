@@ -29,7 +29,7 @@ From this directory, with Wrangler authenticated to the intended Cloudflare acco
 npx wrangler deploy
 ```
 
-The APK URL is configured through `APK_DOWNLOAD_URL` in `wrangler.toml` and points to the signed GitHub Release asset `web-v1.0.0/Voting-Poster-Maker-web.apk`. The Web APK is a separate Android package (`com.awisogera.votingpostermaker.web`), signed with the project's verified release certificate. Do not distribute unsigned CI artifacts. The public landing page is `https://voting-poster-referrals.votingpostermaker.workers.dev/download`.
+The APK URL is configured through `APK_DOWNLOAD_URL` in `wrangler.toml` and points to the signed GitHub Release asset `web-v1.0.3/Voting-Poster-Maker-web.apk`. The Play, Samsung and Web flavors use the same Android package ID (`com.awisogera.votingpostermaker`) and must keep the same release signing certificate. The current Web APK is version 10.5, versionCode 15, published as `web-v1.0.3`. Do not distribute unsigned CI artifacts. The public landing page is `https://voting-poster-referrals.votingpostermaker.workers.dev/download`.
 
 ## Routes
 
@@ -42,7 +42,7 @@ The APK URL is configured through `APK_DOWNLOAD_URL` in `wrangler.toml` and poin
 
 ## Android
 
-The `web` product flavor uses package ID `com.awisogera.votingpostermaker.web`, separate from the Play Store package. The release APK must be signed with the same release key for future in-place updates. Keep the package ID and signing certificate stable and increment the version code for every release.
+The `play`, `samsung` and `web` product flavors share package ID `com.awisogera.votingpostermaker`; there is no `.web` application ID suffix. This preserves a single app identity, so every store release must use the same signing key and a monotonically increasing shared versionCode. The release APK must be signed with the same release key for future in-place updates. Keep the package ID and signing certificate stable and increment the version code for every release.
 
 ## Privacy and security
 
