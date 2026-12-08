@@ -207,3 +207,28 @@ jobs:
           files: |
             native-android/dist/Voting-Poster-Maker-web.apk
             native-android/dist/Voting-Poster-Maker-web.apk.sha256
+
+  web-debug-admob-emulator:
+    name: Verify Google test ads on Android Emulator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Run Web Debug AdMob smoke test on Google APIs emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: cd native-android && ./gradlew --no-daemon :app:connectedWebDebugAndroidTest
