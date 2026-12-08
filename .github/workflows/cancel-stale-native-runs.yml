@@ -21,17 +21,22 @@ jobs:
         with:
           script: |
             const branch = context.ref.replace(/^refs\/heads\//, "");
-            const runs = await github.paginate(
-              github.rest.actions.listWorkflowRunsForRepo,
-              {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                branch,
-                status: "in_progress",
-                per_page: 100
-              }
-            );
-            const nativeRuns = runs
+            const query = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              branch,
+              per_page: 100
+            };
+            const [running, queued] = await Promise.all([
+              github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+                ...query, status: "in_progress"
+              }),
+              github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+                ...query, status: "queued"
+              })
+            ]);
+            const allRuns = [...new Map([...running, ...queued].map(run => [run.id, run])).values()];
+            const nativeRuns = allRuns
               .filter(run => run.name === "Native Android check" && run.head_branch === branch)
               .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
             const keep = nativeRuns[0]?.id;
