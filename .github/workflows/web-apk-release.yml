@@ -210,7 +210,9 @@ jobs:
 
   web-debug-admob-emulator:
     name: Verify Google test ads on Android Emulator
-    runs-on: ubuntu-latest
+    # The previous Ubuntu hosted runner had no /dev/kvm, so the emulator
+    # could not boot. Use Intel macOS with Hypervisor.framework acceleration.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
@@ -230,5 +232,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: cd native-android && ./gradlew --no-daemon :app:connectedWebDebugAndroidTest
