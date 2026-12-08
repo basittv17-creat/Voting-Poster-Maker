@@ -72,6 +72,7 @@ class MainActivity : Activity() {
     private var tutorialStep = TUTORIAL_NONE
     private var tutorialWelcomeDialog: AlertDialog? = null
     private var activeToolbarDialog: AlertDialog? = null
+    private var activeToolbarDialogTitle: String? = null
     private var tutorialBannerVisible = false
     private var tutorialTargetView: View? = null
     private var tutorialTargetForeground: android.graphics.drawable.Drawable? = null
@@ -919,10 +920,14 @@ class MainActivity : Activity() {
         flush()
     }
 
-    private fun showToolbarDialog(dialog: AlertDialog) {
+    private fun showToolbarDialog(dialog: AlertDialog, title: String) {
         activeToolbarDialog = dialog
+        activeToolbarDialogTitle = title
         dialog.setOnDismissListener {
-            if (activeToolbarDialog === dialog) activeToolbarDialog = null
+            if (activeToolbarDialog === dialog) {
+                activeToolbarDialog = null
+                activeToolbarDialogTitle = null
+            }
         }
         dialog.show()
     }
@@ -998,7 +1003,7 @@ class MainActivity : Activity() {
             dialog.dismiss()
             if (guidedSelection) showTutorialStep(TUTORIAL_TEXT)
         }
-        showToolbarDialog(dialog)
+        showToolbarDialog(dialog, getString(if (guidedSelection) R.string.tutorial_templates_title else R.string.templates))
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * .78).toInt())
     }
 
@@ -1043,7 +1048,7 @@ class MainActivity : Activity() {
                 }
             })
         }
-        showToolbarDialog(dialog)
+        showToolbarDialog(dialog, getString(R.string.background_remover))
     }
 
     private fun swapCutout(side: Side) {
@@ -1242,7 +1247,7 @@ class MainActivity : Activity() {
                     else -> state.text.getOrNull(index - 3)?.let(::showTextEditor)
                 }
             }.setNegativeButton(R.string.cancel, null).create()
-        showToolbarDialog(dialog)
+        showToolbarDialog(dialog, getString(if (guidedText) R.string.tutorial_text_options_title else R.string.text))
     }
 
     private fun showTextEditor(layer: TextLayer) {
