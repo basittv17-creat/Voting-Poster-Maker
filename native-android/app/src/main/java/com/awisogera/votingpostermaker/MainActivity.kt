@@ -48,6 +48,16 @@ import java.util.Locale
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
@@ -99,6 +109,10 @@ class MainActivity : Activity() {
     private var removerProgressText: TextView? = null
     private var liveCoinsView: TextView? = null
     private var pendingPosterShareFile: File? = null
+    private var bannerAdContainer: FrameLayout? = null
+    private var bannerAdView: AdView? = null
+    private var interstitialAd: InterstitialAd? = null
+    private var interstitialAdLoading = false
     private val liveWalletRequestActive = AtomicBoolean(false)
     private val liveWalletWorker = Executors.newSingleThreadExecutor()
     private val liveWalletPoll = object : Runnable {
@@ -122,9 +136,6 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (BuildConfig.DISTRIBUTION_STORE != "play") {
-            ReferralBootstrap.start(applicationContext)
-        }
         files = PosterFiles(applicationContext)
         output = PosterOutput(applicationContext, files)
         documentSave = savedInstanceState?.getString("document")?.let { name ->
@@ -134,7 +145,11 @@ class MainActivity : Activity() {
             getString(R.string.candidate_a), getString(R.string.candidate_b))
         state = EditorState()
         buildLayout()
+        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+            main.post { if (!isDestroyed) initializeAdMob() }
+        }
         if (BuildConfig.DISTRIBUTION_STORE != "play") {
+            main.post { if (!isDestroyed) ReferralBootstrap.start(applicationContext) }
             main.postDelayed(liveWalletPoll, 5_000L)
         }
         disk.execute {
@@ -289,6 +304,31 @@ class MainActivity : Activity() {
                 setMargins(dp(12), dp(6), dp(12), dp(5))
             })
         }
+        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+            val bannerWidthDp = (resources.displayMetrics.widthPixels /
+                resources.displayMetrics.density).toInt() - 16
+            val bannerView = AdView(this).apply {
+                adUnitId = if (BuildConfig.DEBUG) TEST_BANNER_AD_UNIT_ID else LIVE_BANNER_AD_UNIT_ID
+                setAdSize(AdSize.getLargeAnchoredAdaptiveBannerAdSize(
+                    this@MainActivity, bannerWidthDp.coerceAtLeast(1),
+                ))
+            }
+            val bannerContainer = FrameLayout(this).apply {
+                visibility = View.GONE
+                setBackgroundColor(Color.WHITE)
+                clipToPadding = true
+                clipChildren = true
+            }
+            bannerContainer.addView(
+                bannerView,
+                FrameLayout.LayoutParams(-1, -2, Gravity.CENTER),
+            )
+            bannerAdView = bannerView
+            bannerAdContainer = bannerContainer
+            root.addView(bannerContainer, LinearLayout.LayoutParams(-1, -2).apply {
+                setMargins(dp(8), dp(1), dp(8), dp(2))
+            })
+        }
         root.addView(divider())
 
         canvas = PosterCanvasView(this, captions, { if (ready) update(it) },
@@ -402,6 +442,114 @@ class MainActivity : Activity() {
         })
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
+    }
+
+    private fun initializeAdMob() {
+        if (BuildConfig.DISTRIBUTION_STORE != "samsung") return
+        if (adsSdkInitialized) {
+            loadBannerAd()
+            loadInterstitialAd()
+            return
+        }
+        if (adsSdkInitializing) return
+        adsSdkInitializing = true
+        MobileAds.initialize(applicationContext) {
+            adsSdkInitialized = true
+            adsSdkInitializing = false
+            main.post {
+                if (!isDestroyed) {
+                    loadBannerAd()
+                    loadInterstitialAd()
+                }
+            }
+        }
+    }
+
+    private fun loadBannerAd() {
+        val view = bannerAdView ?: return
+        if (BuildConfig.DISTRIBUTION_STORE != "samsung" || isDestroyed) return
+        view.adListener = object : AdListener() {
+            override fun onAdLoaded() {
+                if (!isDestroyed) bannerAdContainer?.visibility = View.VISIBLE
+            }
+
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                bannerAdContainer?.visibility = View.GONE
+            }
+        }
+        view.loadAd(AdRequest.Builder().build())
+    }
+
+    private fun loadInterstitialAd() {
+        if (BuildConfig.DISTRIBUTION_STORE != "samsung" ||
+            !adsSdkInitialized || isDestroyed || interstitialAd != null || interstitialAdLoading
+        ) return
+
+        interstitialAdLoading = true
+        val unitId = if (BuildConfig.DEBUG) TEST_INTERSTITIAL_AD_UNIT_ID else LIVE_INTERSTITIAL_AD_UNIT_ID
+        InterstitialAd.load(
+            this,
+            unitId,
+            AdRequest.Builder().build(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(ad: InterstitialAd) {
+                    interstitialAdLoading = false
+                    if (!isDestroyed) interstitialAd = ad
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    interstitialAdLoading = false
+                    interstitialAd = null
+                }
+            },
+        )
+    }
+
+    /**
+     * Count completed poster save/share actions and show at most one interstitial
+     * for every two such actions. If no ad is ready, never block the user's task.
+     */
+    private fun maybeShowInterstitialAfterPosterAction(continueAction: () -> Unit) {
+        if (BuildConfig.DISTRIBUTION_STORE != "samsung") {
+            continueAction()
+            return
+        }
+
+        val preferences = getSharedPreferences("poster-ad-frequency", MODE_PRIVATE)
+        val actionCount = preferences.getInt("completed-poster-actions", 0) + 1
+        preferences.edit().putInt("completed-poster-actions", actionCount).apply()
+
+        if (actionCount % 2 != 0) {
+            if (interstitialAd == null) loadInterstitialAd()
+            continueAction()
+            return
+        }
+
+        val ad = interstitialAd
+        if (ad == null || isFinishing || isDestroyed) {
+            loadInterstitialAd()
+            continueAction()
+            return
+        }
+
+        interstitialAd = null
+        var continued = false
+        fun continueOnce() {
+            if (continued) return
+            continued = true
+            loadInterstitialAd()
+            if (!isFinishing && !isDestroyed) continueAction()
+        }
+
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() = continueOnce()
+            override fun onAdFailedToShowFullScreenContent(error: AdError) = continueOnce()
+        }
+        try {
+            ad.show(this)
+        } catch (_: Exception) {
+            continueOnce()
+        }
     }
 
     private fun swapCandidatePhotos() {
@@ -1383,8 +1531,12 @@ class MainActivity : Activity() {
                     progress.dismiss()
                     result.onSuccess { file ->
                         when {
-                            file == null -> notice(R.string.saved)
-                            share -> shareExport(file)
+                            file == null -> maybeShowInterstitialAfterPosterAction {
+                                notice(R.string.saved)
+                            }
+                            share -> maybeShowInterstitialAfterPosterAction {
+                                shareExport(file)
+                            }
                             else -> chooseDestination(file)
                         }
                     }.onFailure { if (it !is CancellationException) notice(R.string.export_failed) }
@@ -1420,8 +1572,11 @@ class MainActivity : Activity() {
             main.post {
                 if (!isDestroyed) {
                     progress.dismiss()
-                    if (result.isSuccess) notice(R.string.saved)
-                    else if (result.exceptionOrNull() !is CancellationException) notice(R.string.export_failed)
+                    if (result.isSuccess) {
+                        maybeShowInterstitialAfterPosterAction { notice(R.string.saved) }
+                    } else if (result.exceptionOrNull() !is CancellationException) {
+                        notice(R.string.export_failed)
+                    }
                 }
             }
         }
@@ -1578,6 +1733,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        bannerAdView?.resume()
         if (::root.isInitialized && BuildConfig.DISTRIBUTION_STORE != "play") {
             main.removeCallbacks(liveWalletPoll)
             main.postDelayed(liveWalletPoll, 1_200L)
@@ -1586,6 +1742,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         main.removeCallbacks(liveWalletPoll)
+        bannerAdView?.pause()
         flush()
         super.onPause()
     }
@@ -1594,6 +1751,10 @@ class MainActivity : Activity() {
         exportStop?.set(true)
         main.removeCallbacks(saveLater)
         main.removeCallbacks(liveWalletPoll)
+        bannerAdView?.destroy()
+        bannerAdView = null
+        bannerAdContainer = null
+        interstitialAd = null
         liveWalletWorker.shutdownNow()
         super.onDestroy()
     }
@@ -1602,6 +1763,12 @@ class MainActivity : Activity() {
     private class NothingDetected : Exception()
 
     companion object {
+        private const val LIVE_BANNER_AD_UNIT_ID = "ca-app-pub-6979350155785113/6899433226"
+        private const val LIVE_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-6979350155785113/4820064790"
+        private const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"
+        private const val TEST_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
+        @Volatile private var adsSdkInitialized = false
+        @Volatile private var adsSdkInitializing = false
         private const val TUTORIAL_NONE = 0
         private const val TUTORIAL_A_PHOTO = 1
         private const val TUTORIAL_WAIT_A_PHOTO = 2
