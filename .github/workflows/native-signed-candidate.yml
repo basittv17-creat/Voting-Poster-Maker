@@ -85,7 +85,7 @@ jobs:
           signing_path.write_text("\n".join(properties) + "\n", encoding="ascii")
           PY
           unset STORE_FILE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD
-          ./gradlew --no-daemon :app:bundlePlayRelease :app:assemblePlayRelease :app:assembleWebRelease -PreferralApiBaseUrl="$REFERRAL_API_BASE_URL"
+          ./gradlew --no-daemon :app:bundlePlayRelease :app:assemblePlayRelease :app:assembleSamsungRelease :app:assembleWebRelease -PreferralApiBaseUrl="$REFERRAL_API_BASE_URL"
       - name: Verify signed outputs
         run: |
           set -euo pipefail
@@ -93,11 +93,13 @@ jobs:
           aab=app/build/outputs/bundle/playRelease/app-play-release.aab
           apk=app/build/outputs/apk/play/release/app-play-release.apk
           web_apk=app/build/outputs/apk/web/release/app-web-release.apk
+          samsung_apk=app/build/outputs/apk/samsung/release/app-samsung-release.apk
           jarsigner -verify "$aab" | tee "$RUNNER_TEMP/vpm-aab-signature.txt"
           grep -Fxq 'jar verified.' "$RUNNER_TEMP/vpm-aab-signature.txt"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$web_apk"
-          sha256sum "$aab" "$apk" "$web_apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$samsung_apk"
+          sha256sum "$aab" "$apk" "$web_apk" "$samsung_apk"
       - name: Check pinned upload certificate, package identity, target API and 16 KB alignment
         run: |
           set -euo pipefail
@@ -105,7 +107,8 @@ jobs:
           new_aab=app/build/outputs/bundle/playRelease/app-play-release.aab
           new_apk=app/build/outputs/apk/play/release/app-play-release.apk
           web_apk=app/build/outputs/apk/web/release/app-web-release.apk
-          test -s "$new_aab" && test -s "$new_apk" && test -s "$web_apk"
+          samsung_apk=app/build/outputs/apk/samsung/release/app-samsung-release.apk
+          test -s "$new_aab" && test -s "$new_apk" && test -s "$web_apk" && test -s "$samsung_apk"
           # R8 must emit a mapping and rename at least one app-owned class. This
           # guards against shipping a release with shrinking enabled but no obfuscation.
           mapping=app/build/outputs/mapping/playRelease/mapping.txt
@@ -139,7 +142,7 @@ jobs:
           fi
           echo "Both native outputs match the verified legacy upload certificate."
           web_package_line=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$web_apk" | grep -m1 '^package:')
-          if [[ "$web_package_line" != *"name='com.awisogera.votingpostermaker.web'"* ]]; then
+          if [[ "$web_package_line" != *"name='com.awisogera.votingpostermaker'"* ]]; then
             echo "::error::Unexpected website APK application ID."
             exit 1
           fi
@@ -150,6 +153,18 @@ jobs:
             exit 1
           fi
           echo "Website APK signature and package identity verified."
+          samsung_package_line=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$samsung_apk" | grep -m1 '^package:')
+          if [[ "$samsung_package_line" != *"name='com.awisogera.votingpostermaker'"* ]]; then
+            echo "::error::Samsung APK must use the shared main application ID."
+            exit 1
+          fi
+          samsung_cert_report=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$samsung_apk")
+          samsung_fp=$(awk -F ': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' <<< "$samsung_cert_report" | tr -d '\\r' | tr '[:lower:]' '[:upper:]')
+          if [[ "$samsung_fp" != "$expected" ]]; then
+            echo "::error::Samsung APK must use the same verified release signing certificate."
+            exit 1
+          fi
+          echo "Samsung APK shared package identity and signing certificate verified."
           package_line=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$new_apk" | grep -m1 '^package:')
           if [[ "$package_line" != *"name='com.awisogera.votingpostermaker'"* ]]; then
             echo "::error::Unexpected Kotlin application ID."
@@ -157,8 +172,8 @@ jobs:
           fi
           version_code=$(echo "$package_line" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
           version_name=$(echo "$package_line" | sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p")
-          if [[ "$version_code" != "14" || "$version_name" != "10.4" ]]; then
-            echo "::error::Native release version must be 10.4 (versionCode 14); found versionName=$version_name versionCode=$version_code."
+          if [[ "$version_code" != "15" || "$version_name" != "10.5" ]]; then
+            echo "::error::Native release version must be 10.5 (versionCode 15); found versionName=$version_name versionCode=$version_code."
             exit 1
           fi
           echo "Fixed release version verified: versionName=$version_name versionCode=$version_code"
@@ -202,6 +217,7 @@ jobs:
             native-android/app/build/outputs/bundle/playRelease/app-play-release.aab
             native-android/app/build/outputs/apk/play/release/app-play-release.apk
             native-android/app/build/outputs/apk/web/release/app-web-release.apk
+            native-android/app/build/outputs/apk/samsung/release/app-samsung-release.apk
             native-android/app/build/outputs/mapping/playRelease/mapping.txt
       - name: Upload Kotlin signed AAB separately
         uses: actions/upload-artifact@v4
@@ -221,4 +237,6 @@ jobs:
         with:
           name: voting-poster-maker-web-signed-apk
           if-no-files-found: error
-          path: native-android/app/build/outputs/apk/web/release/app-web-release.apk
+          path: |
+            native-android/app/build/outputs/apk/web/release/app-web-release.apk
+            native-android/app/build/outputs/apk/samsung/release/app-samsung-release.apk
