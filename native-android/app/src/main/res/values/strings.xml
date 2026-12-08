@@ -217,4 +217,5 @@
     <string name="poster_share_whatsapp_business">WhatsApp Business</string>
     <string name="poster_share_whatsapp_missing">WhatsApp and WhatsApp Business are not installed on this device.</string>
     <string name="poster_share_reward_note">Share a poster: earn 10 coins when you return from WhatsApp or WhatsApp Business. The app cannot verify whether the message was actually sent.</string>
+    <string name="ad_privacy_options">Ad privacy choices</string>
 </resources>
