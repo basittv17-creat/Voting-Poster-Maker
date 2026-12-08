@@ -45,9 +45,26 @@ jobs:
             core.info(`Keeping latest Native Android check run: ${keep ?? "none yet"}`);
             for (const run of nativeRuns.slice(1)) {
               core.info(`Cancelling stale Native Android check run ${run.id} from ${run.head_sha}`);
-              await github.rest.actions.cancelWorkflowRun({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                run_id: run.id
-              });
+              try {
+                await github.rest.actions.cancelWorkflowRun({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  run_id: run.id
+                });
+              } catch (error) {
+                // A run can finish between listWorkflowRunsForRepo and cancelWorkflowRun.
+                // Only ignore that race after confirming the run is now completed.
+                if (error.status === 409) {
+                  const latest = await github.rest.actions.getWorkflowRun({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    run_id: run.id
+                  });
+                  if (latest.data.status === "completed") {
+                    core.info(`Run ${run.id} completed before cancellation; nothing left to cancel.`);
+                    continue;
+                  }
+                }
+                throw error;
+              }
             }
