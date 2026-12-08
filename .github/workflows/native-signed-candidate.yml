@@ -45,13 +45,8 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          REFERRAL_API_BASE_URL: ${{ vars.REFERRAL_API_BASE_URL }}
         run: |
           set -euo pipefail
-          if [[ "$REFERRAL_API_BASE_URL" != https://* ]]; then
-            echo "::error::Set the repository Actions variable REFERRAL_API_BASE_URL to the deployed Cloudflare Worker HTTPS URL."
-            exit 1
-          fi
           umask 077
           signing_dir=$(mktemp -d "$RUNNER_TEMP/vpm-signing.XXXXXXXX")
           trap 'rm -rf "$signing_dir"' EXIT
@@ -85,7 +80,7 @@ jobs:
           signing_path.write_text("\n".join(properties) + "\n", encoding="ascii")
           PY
           unset STORE_FILE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD
-          ./gradlew --no-daemon :app:bundlePlayRelease :app:assemblePlayRelease :app:assembleSamsungRelease :app:assembleWebRelease -PreferralApiBaseUrl="$REFERRAL_API_BASE_URL"
+          ./gradlew --no-daemon :app:bundlePlayRelease :app:assemblePlayRelease :app:assembleSamsungRelease :app:assembleWebRelease
       - name: Verify signed outputs
         run: |
           set -euo pipefail
