@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: web-android-check-${{ github.ref }}
+  group: native-android-v2-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
