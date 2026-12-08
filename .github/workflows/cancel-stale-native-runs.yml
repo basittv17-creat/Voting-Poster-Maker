@@ -27,17 +27,19 @@ jobs:
               branch,
               per_page: 100
             };
-            const [running, queued] = await Promise.all([
-              github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
-                ...query, status: "in_progress"
-              }),
-              github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
-                ...query, status: "queued"
-              })
-            ]);
-            const allRuns = [...new Map([...running, ...queued].map(run => [run.id, run])).values()];
+            // GitHub has a distinct "pending" state for runs waiting on a concurrency slot.
+            // Query all branch runs and cancel every older non-completed Native Android check,
+            // otherwise a stale in_progress run can hold the concurrency group indefinitely.
+            const allRuns = await github.paginate(
+              github.rest.actions.listWorkflowRunsForRepo,
+              query
+            );
             const nativeRuns = allRuns
-              .filter(run => run.name === "Native Android check" && run.head_branch === branch)
+              .filter(run =>
+                run.name === "Native Android check" &&
+                run.head_branch === branch &&
+                run.status !== "completed"
+              )
               .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
             const keep = nativeRuns[0]?.id;
             core.info(`Keeping latest Native Android check run: ${keep ?? "none yet"}`);
