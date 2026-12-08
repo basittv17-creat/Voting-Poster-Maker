@@ -1,0 +1,46 @@
+name: Cancel stale Native Android runs
+
+on:
+  push:
+    branches: [feature/samsung-referral-wallet]
+    paths:
+      - '.github/workflows/native-android-check.yml'
+      - '.github/workflows/cancel-stale-native-runs.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel-stale:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep only the newest Native Android check for this branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branch = context.ref.replace(/^refs\/heads\//, "");
+            const runs = await github.paginate(
+              github.rest.actions.listWorkflowRunsForRepo,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                branch,
+                status: "in_progress",
+                per_page: 100
+              }
+            );
+            const nativeRuns = runs
+              .filter(run => run.name === "Native Android check" && run.head_branch === branch)
+              .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+            const keep = nativeRuns[0]?.id;
+            core.info(`Keeping latest Native Android check run: ${keep ?? "none yet"}`);
+            for (const run of nativeRuns.slice(1)) {
+              core.info(`Cancelling stale Native Android check run ${run.id} from ${run.head_sha}`);
+              await github.rest.actions.cancelWorkflowRun({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: run.id
+              });
+            }
