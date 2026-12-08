@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     private lateinit var state: EditorState
     private var tutorialStep = TUTORIAL_NONE
     private var tutorialWelcomeDialog: AlertDialog? = null
+    private var activeToolbarDialog: AlertDialog? = null
     private var tutorialBannerVisible = false
     private var tutorialTargetView: View? = null
     private var tutorialTargetForeground: android.graphics.drawable.Drawable? = null
@@ -918,6 +919,14 @@ class MainActivity : Activity() {
         flush()
     }
 
+    private fun showToolbarDialog(dialog: AlertDialog) {
+        activeToolbarDialog = dialog
+        dialog.setOnDismissListener {
+            if (activeToolbarDialog === dialog) activeToolbarDialog = null
+        }
+        dialog.show()
+    }
+
     private fun showTemplates() {
         if (tutorialStep == TUTORIAL_TEMPLATES) showTutorialStep(TUTORIAL_SELECT_TEMPLATE)
         val guidedSelection = tutorialStep == TUTORIAL_SELECT_TEMPLATE
@@ -989,7 +998,7 @@ class MainActivity : Activity() {
             dialog.dismiss()
             if (guidedSelection) showTutorialStep(TUTORIAL_TEXT)
         }
-        dialog.show()
+        showToolbarDialog(dialog)
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * .78).toInt())
     }
 
@@ -1034,7 +1043,7 @@ class MainActivity : Activity() {
                 }
             })
         }
-        dialog.show()
+        showToolbarDialog(dialog)
     }
 
     private fun swapCutout(side: Side) {
@@ -1220,7 +1229,7 @@ class MainActivity : Activity() {
         val guidedText = tutorialStep == TUTORIAL_TEXT_OPTIONS
         val items = listOf(getString(R.string.add_text), captions.a, captions.b) +
             state.text.map { it.style.text.replace('\n', ' ').take(44) }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(if (guidedText) R.string.tutorial_text_options_title else R.string.text)
             .setItems(items.toTypedArray()) { _, index ->
                 if (guidedText) showTutorialStep(TUTORIAL_SAVE)
@@ -1232,7 +1241,8 @@ class MainActivity : Activity() {
                     2 -> showName(Side.B, focusInput = true)
                     else -> state.text.getOrNull(index - 3)?.let(::showTextEditor)
                 }
-            }.setNegativeButton(R.string.cancel, null).show()
+            }.setNegativeButton(R.string.cancel, null).create()
+        showToolbarDialog(dialog)
     }
 
     private fun showTextEditor(layer: TextLayer) {
