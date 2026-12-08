@@ -150,7 +150,7 @@ class MainActivity : Activity() {
             getString(R.string.candidate_a), getString(R.string.candidate_b))
         state = EditorState()
         buildLayout()
-        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+        if (BuildConfig.DISTRIBUTION_STORE == "web") {
             main.post { if (!isDestroyed) initializeAdMob() }
         }
         if (BuildConfig.DISTRIBUTION_STORE != "play") {
@@ -309,7 +309,7 @@ class MainActivity : Activity() {
                 setMargins(dp(12), dp(6), dp(12), dp(5))
             })
         }
-        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
+        if (BuildConfig.DISTRIBUTION_STORE == "web") {
             val bannerWidthDp = (resources.displayMetrics.widthPixels /
                 resources.displayMetrics.density).toInt() - 16
             val bannerView = AdView(this).apply {
@@ -450,7 +450,7 @@ class MainActivity : Activity() {
     }
 
     private fun initializeAdMob() {
-        if (BuildConfig.DISTRIBUTION_STORE != "samsung") return
+        if (BuildConfig.DISTRIBUTION_STORE != "web") return
 
         val consent = UserMessagingPlatform.getConsentInformation(this)
         consentInformation = consent
@@ -493,7 +493,7 @@ class MainActivity : Activity() {
     }
 
     private fun initializeMobileAdsSdk() {
-        if (BuildConfig.DISTRIBUTION_STORE != "samsung" ||
+        if (BuildConfig.DISTRIBUTION_STORE != "web" ||
             consentInformation?.canRequestAds() != true
         ) return
         if (adsSdkInitialized) {
@@ -517,7 +517,7 @@ class MainActivity : Activity() {
 
     private fun loadBannerAd() {
         val view = bannerAdView ?: return
-        if (BuildConfig.DISTRIBUTION_STORE != "samsung" || isDestroyed) return
+        if (BuildConfig.DISTRIBUTION_STORE != "web" || isDestroyed) return
         view.adListener = object : AdListener() {
             override fun onAdLoaded() {
                 if (!isDestroyed) bannerAdContainer?.visibility = View.VISIBLE
@@ -531,7 +531,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadInterstitialAd() {
-        if (BuildConfig.DISTRIBUTION_STORE != "samsung" ||
+        if (BuildConfig.DISTRIBUTION_STORE != "web" ||
             !adsSdkInitialized || isDestroyed || interstitialAd != null || interstitialAdLoading
         ) return
 
@@ -560,7 +560,7 @@ class MainActivity : Activity() {
      * for every two such actions. If no ad is ready, never block the user's task.
      */
     private fun maybeShowInterstitialAfterPosterAction(continueAction: () -> Unit) {
-        if (BuildConfig.DISTRIBUTION_STORE != "samsung") {
+        if (BuildConfig.DISTRIBUTION_STORE != "web") {
             continueAction()
             return
         }
@@ -784,16 +784,12 @@ class MainActivity : Activity() {
 
     private fun showMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
-            if (BuildConfig.DISTRIBUTION_STORE == "play") {
-                menu.add(0, 1, 0, R.string.share_app_standard)
-            } else {
-                menu.add(0, 5, 0, R.string.coin_palace_title)
-                menu.add(0, 1, 1, R.string.share_and_earn)
-                menu.add(0, 6, 2, R.string.withdraw_your_payment)
-            }
+            menu.add(0, 5, 0, R.string.coin_palace_title)
+            menu.add(0, 1, 1, R.string.share_and_earn)
+            menu.add(0, 6, 2, R.string.withdraw_your_payment)
             menu.add(0, 2, 3, R.string.language)
             menu.add(0, 3, 4, R.string.tutorial_menu)
-            if (BuildConfig.DISTRIBUTION_STORE == "samsung" && privacyOptionsRequired) {
+            if (privacyOptionsRequired) {
                 menu.add(0, 7, 5, R.string.ad_privacy_options)
             }
             menu.add(0, 4, 6, R.string.privacy_policy)
@@ -813,7 +809,6 @@ class MainActivity : Activity() {
     }
 
     private fun openReferralWallet(openShare: Boolean = false, openWithdrawal: Boolean = false) {
-        if (BuildConfig.DISTRIBUTION_STORE == "play") return
         runCatching {
             startActivity(Intent(this, ReferralWalletActivity::class.java).apply {
                 if (openShare) putExtra(ReferralWalletActivity.EXTRA_OPEN_SHARE, true)
@@ -823,8 +818,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshLiveWallet() {
-        if (BuildConfig.DISTRIBUTION_STORE == "play" ||
-            BuildConfig.REFERRAL_API_BASE_URL.isBlank() ||
+        if (BuildConfig.REFERRAL_API_BASE_URL.isBlank() ||
             liveCoinsView == null ||
             !liveWalletRequestActive.compareAndSet(false, true)) return
 
@@ -867,26 +861,8 @@ class MainActivity : Activity() {
             }.setNegativeButton(R.string.cancel, null).show()
     }
 
-    private fun playStoreUrl(): String =
-        if (BuildConfig.DISTRIBUTION_STORE == "samsung") {
-            BuildConfig.GALAXY_STORE_APP_URL.takeIf(String::isNotBlank)
-                ?: getString(R.string.galaxy_store_link_pending)
-        } else if (BuildConfig.DISTRIBUTION_STORE == "web") {
-            BuildConfig.REFERRAL_API_BASE_URL.trimEnd('/') + "/download"
-        } else {
-            "https://play.google.com/store/apps/details?id=com.awisogera.votingpostermaker"
-        }
-
     private fun shareApp() {
-        if (BuildConfig.DISTRIBUTION_STORE != "play") {
-            openReferralWallet(openShare = true)
-            return
-        }
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, playStoreUrl())
-        }
-        startActivity(Intent.createChooser(intent, getString(R.string.share_app)))
+        openReferralWallet(openShare = true)
     }
 
     @Suppress("DEPRECATION")
@@ -1788,7 +1764,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         bannerAdView?.resume()
-        if (::root.isInitialized && BuildConfig.DISTRIBUTION_STORE != "play") {
+        if (::root.isInitialized) {
             main.removeCallbacks(liveWalletPoll)
             main.postDelayed(liveWalletPoll, 1_200L)
         }

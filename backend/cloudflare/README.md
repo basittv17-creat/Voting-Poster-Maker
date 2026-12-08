@@ -29,7 +29,7 @@ From this directory, with Wrangler authenticated to the intended Cloudflare acco
 npx wrangler deploy
 ```
 
-The APK URL is configured through `APK_DOWNLOAD_URL` in `wrangler.toml` and points to the signed GitHub Release asset `web-v1.0.3/Voting-Poster-Maker-web.apk`. The Play, Samsung and Web flavors use the same Android package ID (`com.awisogera.votingpostermaker`) and must keep the same release signing certificate. The current Web APK is version 10.5, versionCode 15, published as `web-v1.0.3`. Do not distribute unsigned CI artifacts. The public landing page is `https://voting-poster-referrals.votingpostermaker.workers.dev/download`.
+The APK URL is configured through `APK_DOWNLOAD_URL` in `wrangler.toml` and points to the signed GitHub Release asset `web-v1.0.4/Voting-Poster-Maker-web.apk`. This project now builds only the website distribution flavor, with Android package ID `com.awisogera.votingpostermaker`. The current Web APK is version 10.6, versionCode 16, published as `web-v1.0.4`. Do not distribute unsigned CI artifacts. The public landing page is `https://voting-poster-referrals.votingpostermaker.workers.dev/download`.
 
 ## Routes
 
@@ -42,7 +42,7 @@ The APK URL is configured through `APK_DOWNLOAD_URL` in `wrangler.toml` and poin
 
 ## Android
 
-The `play`, `samsung` and `web` product flavors share package ID `com.awisogera.votingpostermaker`; there is no `.web` application ID suffix. This preserves a single app identity, so every store release must use the same signing key and a monotonically increasing shared versionCode. The release APK must be signed with the same release key for future in-place updates. Keep the package ID and signing certificate stable and increment the version code for every release.
+The project contains one `web` product flavor and keeps the package ID `com.awisogera.votingpostermaker` without an application ID suffix. Keep the release signing certificate stable for in-place APK updates and increment versionCode for each public release.
 
 ## Privacy and security
 

@@ -27,17 +27,11 @@ android {
         applicationId = "com.awisogera.votingpostermaker"
         minSdk = 24
         targetSdk = 36
-        // All distribution flavors share one install identity and coordinated version.
-        // Increment this shared versionCode for every cross-store release; never reset it per flavor.
-        versionCode = 15
-        versionName = "10.5"
+        // Website APK release. Keep the existing package ID and signing certificate.
+        versionCode = 16
+        versionName = "10.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "REFERRAL_API_BASE_URL", "\"$referralApiBaseUrl\"")
-        buildConfigField(
-            "String",
-            "GALAXY_STORE_APP_URL",
-            "\"${providers.gradleProperty("galaxyStoreAppUrl").orElse("").get()}\"",
-        )
     }
 
     buildFeatures {
@@ -46,15 +40,6 @@ android {
 
     flavorDimensions += "distribution"
     productFlavors {
-        create("play") {
-            dimension = "distribution"
-            buildConfigField("String", "DISTRIBUTION_STORE", "\"play\"")
-        }
-        create("samsung") {
-            dimension = "distribution"
-            // Intentionally no applicationIdSuffix: Samsung and Play are the same app.
-            buildConfigField("String", "DISTRIBUTION_STORE", "\"samsung\"")
-        }
         create("web") {
             dimension = "distribution"
             buildConfigField("String", "DISTRIBUTION_STORE", "\"web\"")
@@ -101,10 +86,4 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 
-    // Samsung publishes the Install Referrer Library behind Samsung Developer
-    // sign-in. Add its official AAR/JAR under app/libs when it is available.
-    listOf("libs/samsung-install-referrer.aar", "libs/samsung-install-referrer.jar")
-        .map(::file)
-        .filter { it.isFile }
-        .forEach { add("samsungImplementation", files(it)) }
 }

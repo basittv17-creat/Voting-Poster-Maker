@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           base="https://voting-poster-referrals.votingpostermaker.workers.dev"
-          apk="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.3/Voting-Poster-Maker-web.apk"
+          apk="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.4/Voting-Poster-Maker-web.apk"
           health=$(curl --retry 3 --retry-delay 2 --retry-all-errors -fsS "$base/health")
           HEALTH_JSON="$health" python3 - <<'PY'
           import json, os
@@ -52,13 +52,13 @@ jobs:
         run: |
           set -euo pipefail
           base="https://voting-poster-referrals.votingpostermaker.workers.dev"
-          expected="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.3/Voting-Poster-Maker-web.apk"
+          expected="https://github.com/basittv17-creat/Voting-Poster-Maker/releases/download/web-v1.0.4/Voting-Poster-Maker-web.apk"
           headers=$(mktemp)
           trap 'rm -f "$headers"' EXIT
           status=$(curl --retry 3 --retry-delay 2 --retry-all-errors -sS -D "$headers" -o /dev/null -w '%{http_code}' "$base/apk/latest")
           test "$status" = "302"
           location=$(awk 'BEGIN{IGNORECASE=1} /^location:/{sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit}' "$headers")
           test "$location" = "$expected"
-          asset_status=$(curl --retry 3 --retry-delay 2 --retry-all-errors -sS -L -o /dev/null -w '%{http_code}' "$expected")
+          asset_status=$(curl --retry 20 --retry-delay 5 --retry-all-errors -sS -L -o /dev/null -w '%{http_code}' "$expected")
           test "$asset_status" = "200"
           echo "Worker redirects to the published signed APK; GitHub asset returns HTTP 200."

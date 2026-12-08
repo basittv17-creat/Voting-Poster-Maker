@@ -21,7 +21,7 @@ object ReferralApi {
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 15_000
 
-    fun register(context: Context, attribution: SamsungInstallAttribution): ReferralWalletSnapshot {
+    fun register(context: Context, attribution: InstallAttribution): ReferralWalletSnapshot {
         val identity = AnonymousInstallIdentityStore.get(context)
         val body = JSONObject().apply {
             put("installationId", identity.installationId)
@@ -144,31 +144,24 @@ object ReferralApi {
 
 object ReferralBootstrap {
     /**
-     * Try once per app process, without interrupting poster editing. Registration
-     * is idempotent on the server. The backend is optional until it is configured.
+     * Register this web installation once per process. The server operation is
+     * idempotent, and failures are retried on the next app launch.
      */
     @Volatile private var started = false
 
     fun start(context: Context) {
-        if (BuildConfig.DISTRIBUTION_STORE == "play" ||
-            BuildConfig.REFERRAL_API_BASE_URL.isBlank() || started) return
+        if (BuildConfig.REFERRAL_API_BASE_URL.isBlank() || started) return
         synchronized(this) {
             if (started) return
             started = true
         }
-        if (BuildConfig.DISTRIBUTION_STORE == "web") {
-            Thread({
-                runCatching {
-                    ReferralApi.register(context.applicationContext, SamsungInstallAttribution("unavailable"))
-                }.onFailure { started = false }
-            }, "referral-registration").start()
-        } else {
-            SamsungInstallReferrer.read(context.applicationContext) { attribution ->
-                Thread({
-                    runCatching { ReferralApi.register(context.applicationContext, attribution) }
-                        .onFailure { started = false }
-                }, "referral-registration").start()
-            }
-        }
+        Thread({
+            runCatching {
+                ReferralApi.register(
+                    context.applicationContext,
+                    InstallAttribution("unavailable"),
+                )
+            }.onFailure { started = false }
+        }, "referral-registration").start()
     }
 }

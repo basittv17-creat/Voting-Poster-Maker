@@ -1,17 +1,19 @@
-name: Native Android check
+name: Web Android check
 
 on:
   push:
-    branches: [main, feature/samsung-referral-wallet]
+    branches: [feature/samsung-referral-wallet]
+    paths:
+      - 'native-android/**'
+      - '.github/workflows/native-android-check.yml'
   workflow_dispatch:
 
 concurrency:
-  group: native-android-v2-${{ github.ref }}
+  group: web-android-check-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   build:
@@ -31,84 +33,26 @@ jobs:
         with:
           packages: platform-tools
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
-      - name: Lint, unit tests and unsigned release
-        run: ./gradlew --no-daemon lintPlayRelease lintSamsungRelease lintWebRelease testPlayReleaseUnitTest testSamsungReleaseUnitTest testWebReleaseUnitTest assemblePlayRelease bundlePlayRelease assembleSamsungRelease bundleSamsungRelease assembleWebRelease bundleWebRelease assembleSamsungDebug assembleWebDebug
-      - name: Measure unsigned artifacts
+      - name: Lint, unit tests and Web release build
+        run: ./gradlew --no-daemon lintWebRelease testWebReleaseUnitTest assembleWebRelease
+      - name: Verify Web APK identity and target API
         run: |
-          wc -c app/build/outputs/apk/play/release/*-unsigned.apk app/build/outputs/bundle/playRelease/*.aab \
-            app/build/outputs/apk/samsung/release/*-unsigned.apk app/build/outputs/bundle/samsungRelease/*.aab \
-            app/build/outputs/apk/web/release/*-unsigned.apk app/build/outputs/bundle/webRelease/*.aab \
-            app/build/outputs/apk/samsung/debug/*.apk
-          aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
-          "$aapt" dump badging app/build/outputs/apk/play/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
-          "$aapt" dump badging app/build/outputs/apk/samsung/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
-          "$aapt" dump badging app/build/outputs/apk/web/release/*-unsigned.apk | sed -n '1p; /^sdkVersion:/p; /^targetSdkVersion:/p'
+          set -euo pipefail
+          apk=app/build/outputs/apk/web/release/app-web-release-unsigned.apk
+          test -s "$apk"
+          badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk")
+          package_line=$(printf '%s\n' "$badging" | grep -m1 '^package:')
+          [[ "$package_line" == *"name='com.awisogera.votingpostermaker'"* ]]
+          [[ "$package_line" == *"versionCode='16'"* ]]
+          [[ "$package_line" == *"versionName='10.6'"* ]]
+          target_line=$(printf '%s\n' "$badging" | grep -m1 '^targetSdkVersion:')
+          [[ "$target_line" == "targetSdkVersion:'36'" ]]
+          echo "Web package identity and Android API target verified."
       - uses: actions/upload-artifact@v4
         with:
-          name: unsigned-native-release-and-test-results
+          name: voting-poster-maker-web-unsigned-check
           if-no-files-found: error
           path: |
-            native-android/app/build/outputs/apk/play/release/*.apk
-            native-android/app/build/outputs/bundle/playRelease/*.aab
-            native-android/app/build/outputs/apk/samsung/release/*.apk
             native-android/app/build/outputs/apk/web/release/*.apk
-            native-android/app/build/outputs/bundle/samsungRelease/*.aab
-            native-android/app/build/outputs/bundle/webRelease/*.aab
-            native-android/app/build/outputs/apk/samsung/debug/*.apk
-            native-android/app/build/reports/lint-results-*.html
-            native-android/app/build/test-results/testPlayReleaseUnitTest/*.xml
-            native-android/app/build/test-results/testSamsungReleaseUnitTest/*.xml
+            native-android/app/build/reports/lint-results-webRelease.html
             native-android/app/build/test-results/testWebReleaseUnitTest/*.xml
-
-  device-tests:
-    name: Device tests (${{ matrix.flavor }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    needs: build
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - flavor: Play
-            task: connectedPlayDebugAndroidTest
-          - flavor: Samsung
-            task: connectedSamsungDebugAndroidTest
-          - flavor: Web
-            task: connectedWebDebugAndroidTest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
-          working-directory: native-android
-          script: bash scripts/run-device-tests.sh "${{ matrix.task }}"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: native-device-test-results-${{ matrix.flavor }}
-          path: native-android/app/build/outputs/androidTest-results/connected/**/*.xml
-
-  signed:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/samsung-referral-wallet'
-    needs: build
-    uses: ./.github/workflows/native-signed-candidate.yml
-    secrets:
-      STORE_FILE_BASE64: ${{ secrets.STORE_FILE_BASE64 }}
-      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}

@@ -6,7 +6,7 @@ import java.security.MessageDigest
 import java.util.UUID
 
 /**
- * Anonymous identity for the Samsung referral edition.
+ * Anonymous pseudonymous identity for the website referral edition.
  *
  * There is no email, phone number or password. The installation ID is stored
  * in app-private preferences; deviceKey is a SHA-256 pseudonymous value derived

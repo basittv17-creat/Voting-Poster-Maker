@@ -32,10 +32,6 @@ class ReferralWalletActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (BuildConfig.DISTRIBUTION_STORE == "play") {
-            finish()
-            return
-        }
         title = getString(R.string.coin_palace_title)
         setContentView(buildContent())
         loadWallet()
@@ -227,25 +223,13 @@ class ReferralWalletActivity : Activity() {
         }
         statusView.text = getString(R.string.wallet_loading)
         refreshButton.isEnabled = false
-        if (BuildConfig.DISTRIBUTION_STORE == "web") {
-            worker.execute {
-                val result = runCatching {
-                    ReferralApi.register(applicationContext, SamsungInstallAttribution("unavailable"))
-                }
-                runOnUiThread {
-                    refreshButton.isEnabled = true
-                    result.onSuccess(::showSnapshot).onFailure(::showError)
-                }
+        worker.execute {
+            val result = runCatching {
+                ReferralApi.register(applicationContext, InstallAttribution("unavailable"))
             }
-        } else {
-            SamsungInstallReferrer.read(applicationContext) { attribution ->
-                worker.execute {
-                    val result = runCatching { ReferralApi.register(applicationContext, attribution) }
-                    runOnUiThread {
-                        refreshButton.isEnabled = true
-                        result.onSuccess(::showSnapshot).onFailure(::showError)
-                    }
-                }
+            runOnUiThread {
+                refreshButton.isEnabled = true
+                result.onSuccess(::showSnapshot).onFailure(::showError)
             }
         }
     }

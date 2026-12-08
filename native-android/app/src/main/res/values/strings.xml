@@ -37,7 +37,6 @@
     <string name="wallet_share_chooser">Share your referral link</string>
     <string name="wallet_share_message">Create voting posters with Voting Poster Maker. Install from Galaxy Store using my referral link: %1$s If they install using your referral link and open the app for the first time, you earn 100 coins.</string>
     <string name="web_wallet_share_message">Create voting posters with Voting Poster Maker. Download the Android app and enter my referral code: %1$s If they install using your referral link and open the app for the first time, you earn 100 coins.</string>
-    <string name="galaxy_store_link_pending">Find Voting Poster Maker in Galaxy Store.</string>
     <string name="wallet_privacy_note">No email or password is needed. A private app installation ID is used for your wallet.</string>
     <string name="wallet_referrer_pending">Install source could not be verified. No referral coins were awarded.</string>
     <string name="wallet_retry">Try again</string>

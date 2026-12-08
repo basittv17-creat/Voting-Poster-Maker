@@ -37,7 +37,6 @@
     <string name="wallet_share_chooser">अपना रेफ़रल लिंक शेयर करें</string>
     <string name="wallet_share_message">Voting Poster Maker में पोस्टर बनाएँ। मेरे रेफ़रल लिंक से Galaxy Store पर ऐप इंस्टॉल करें: %1$s यदि वह आपके रेफ़रल लिंक से ऐप इंस्टॉल करके पहली बार खोलेगा, तो आपको 100 कॉइन्स मिलेंगे।</string>
     <string name="web_wallet_share_message">Voting Poster Maker में पोस्टर बनाएँ। मेरा रेफ़रल कोड डालकर Android ऐप डाउनलोड करें: %1$s यदि वह आपके रेफ़रल लिंक से ऐप इंस्टॉल करके पहली बार खोलेगा, तो आपको 100 कॉइन्स मिलेंगे।</string>
-    <string name="galaxy_store_link_pending">Galaxy Store में Voting Poster Maker खोजें।</string>
     <string name="wallet_privacy_note">ईमेल या पासवर्ड की ज़रूरत नहीं। वॉलेट के लिए ऐप की निजी इंस्टॉलेशन पहचान इस्तेमाल होती है।</string>
     <string name="wallet_referrer_pending">इंस्टॉल स्रोत की पुष्टि नहीं हो सकी, इसलिए रेफ़रल कॉइन्स नहीं दिए गए।</string>
     <string name="wallet_retry">फिर कोशिश करें</string>
