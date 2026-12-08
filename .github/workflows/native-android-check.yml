@@ -5,6 +5,10 @@ on:
     branches: [main, feature/samsung-referral-wallet]
   workflow_dispatch:
 
+concurrency:
+  group: native-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   actions: read
