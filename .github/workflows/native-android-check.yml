@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: native-android-${{ github.ref }}
+  group: native-android-v2-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
