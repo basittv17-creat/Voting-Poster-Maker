@@ -142,7 +142,26 @@ internal class PosterCanvasView(
         return true
     }
 
+    var moving:String?=null
+    private var px=0f
+    private var py=0f
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        moving?.let { key->
+            val xx=artX(event.x)
+            val yy=artY(event.y)
+            if(event.actionMasked==MotionEvent.ACTION_MOVE){
+                val items=state.layers()
+                val g=items.find{it.optString("id")==key}?.optString("group").orEmpty()
+                items.filter{it.optString("id")==key || g.isNotEmpty() && it.optString("group")==g}.forEach{
+                    it.put("dx",it.optInt("dx")+(xx-px).toInt()).put("dy",it.optInt("dy")+(yy-py).toInt())
+                }
+                change(state.withLayers(items))
+            }
+            px=xx
+            py=yy
+            if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL) moving=null
+            return true
+        }
         val x = artX(event.x)
         val y = artY(event.y)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {

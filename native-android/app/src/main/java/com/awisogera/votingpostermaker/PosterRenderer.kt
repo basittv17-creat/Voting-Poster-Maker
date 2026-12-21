@@ -41,21 +41,47 @@ internal class PosterRenderer(assets: AssetManager? = null) {
         val save = canvas.save()
         canvas.scale(width / PosterDimensions.ART_UNITS, height / PosterDimensions.ART_UNITS)
         canvas.clipRect(0f, 0f, 1000f, 1000f)
-        if (backdrop == null) {
-            drawBackdrop(canvas, template, captions)
-        } else {
-            fill(Color.WHITE)
-            box.set(0f, 0f, 1000f, 1000f)
-            canvas.drawBitmap(backdrop, null, box, paint)
+
+        for (item in state.layers()) {
+            if (item.optBoolean("hidden") || item.optBoolean("deleted")) continue
+            val src=item.getString("source")
+            val side=if(src.endsWith(" B")) Side.B else Side.A
+            val opacity=item.optInt("alpha",255).coerceIn(0,255)
+            val mark=if(opacity==255) canvas.save() else canvas.saveLayerAlpha(null,opacity)
+            canvas.translate(item.optInt("dx").toFloat(),item.optInt("dy").toFloat())
+            when(src) {
+                "Background" -> if(backdrop==null) drawBackdrop(canvas,template,captions) else {
+                    fill(Color.WHITE)
+                    canvas.drawBitmap(backdrop,null,RectF(0f,0f,1000f,1000f),paint)
+                }
+                "VS" -> versus(canvas,template)
+                "Name A","Name B" -> drawPlate(canvas,template,side,state[side].name,captions[side])
+                "Frame A","Frame B","Photo A","Photo B" -> drawSlot(canvas,template,side,state[side],state[side].visible?.let(photos::get),editor,src.startsWith("Frame"))
+                "Logo" -> photos[item.optString("logo")]?.let { image ->
+                    canvas.translate(500f,500f)
+                    canvas.rotate(item.optInt("angle").toFloat())
+                    if(item.optBoolean("flip")) canvas.scale(-1f,1f)
+                    val w=item.optInt("size",220)/2f
+                    val h=w*image.height/image.width
+                    val rect=RectF(-w,-h,w,h)
+                    val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    if(item.optBoolean("shadow")) p.setShadowLayer(12f,6f,8f,Color.BLACK)
+                    if(item.optBoolean("glow")) p.setShadowLayer(18f,0f,0f,Color.WHITE)
+                    val f=item.optInt("crop").coerceIn(0,45)
+                    val x=image.width*f/100
+                    val y=image.height*f/100
+                    canvas.drawBitmap(image,android.graphics.Rect(x,y,image.width-x,image.height-y),rect,p)
+                    if(item.optBoolean("border")){
+                        p.style=Paint.Style.STROKE
+                        p.strokeWidth=5f
+                        p.color=Color.WHITE
+                        canvas.drawRect(rect,p)
+                    }
+                }
+                else -> state.text.find { it.id==src }?.let { text(canvas,it.style,textBox(it),Color.WHITE,54f,3) }
+            }
+            canvas.restoreToCount(mark)
         }
-        for (side in Side.entries) {
-            val candidate = state[side]
-            drawSlot(canvas, template, side, candidate, candidate.visible?.let(photos::get), editor)
-            drawPlate(canvas, template, side, candidate.name, captions[side])
-        }
-        versus(canvas, template)
-        state.text.forEach { layer -> text(canvas, layer.style, textBox(layer),
-            Color.WHITE, 54f, 3) }
         canvas.restoreToCount(save)
     }
 
@@ -239,17 +265,19 @@ internal class PosterRenderer(assets: AssetManager? = null) {
         star(c, 558f, 171f, 12f, t.accent)
     }
 
-    private fun drawSlot(c: Canvas, t: Template, side: Side, candidate: Candidate, photo: Bitmap?, editor: Boolean) {
+    private fun drawSlot(c: Canvas, t: Template, side: Side, candidate: Candidate, photo: Bitmap?, editor: Boolean, frameOnly:Boolean) {
         val slot = t.slot(side)
         val color = if (side == Side.A) t.left else t.right
         val surround = if (t.light) mix(Color.WHITE, color, .46f) else mix(color, t.accent, .26f)
         frame(slot, t.frame)
+        if(frameOnly){
         fill(mix(color, Color.WHITE, if (t.light) .8f else .39f))
         paint.shader = LinearGradient(slot.left, slot.top, slot.right, slot.bottom, paint.color,
             mix(color, Color.BLACK, if (t.light) .16f else .63f), Shader.TileMode.CLAMP)
         c.drawPath(path, paint)
         paint.shader = null
 
+        } else {
         val save = c.save()
         c.clipPath(path)
         if (photo != null) {
@@ -276,6 +304,8 @@ internal class PosterRenderer(assets: AssetManager? = null) {
             c.drawRoundRect(x - 96f, y + 27f, x + 96f, y + 163f, 65f, 65f, paint)
         }
         c.restoreToCount(save)
+        return
+        }
         stroke(surround, if (t.family == Family.NEON) 20f else 15f)
         c.drawPath(path, paint)
         val edge = t.accent

@@ -7,7 +7,7 @@
 </head>
 <body>
 <h1>Privacy Policy for Voting Poster Maker</h1>
-<p>Last updated: December 7, 2026</p>
+<p>Last updated: December 21, 2026</p>
 
 <p>Voting Poster Maker lets users create and edit two-candidate voting posters. This policy describes the native Android app.</p>
 
@@ -19,14 +19,15 @@
 <p>Poster rendering and background removal are performed on your device. The background-removal feature uses Google's ML Kit Subject Segmentation SDK. The image you select and the segmentation result are processed on-device; ML Kit states that it does not send this image input or result to Google servers.</p>
 <p>The ML Kit model is provided and downloaded or updated through Google Play services. Google ML Kit may contact Google servers to obtain models, updates and device compatibility information. The ML Kit SDK may also send diagnostic and usage metrics to Google, such as device and Android information, app package and version, per-installation or device identifiers, feature configuration and version, image input/output size, performance measurements, event types and error codes. Google says these metrics are encrypted in transit and are used to maintain, troubleshoot and improve ML Kit services. These SDK metrics are separate from the photos and poster content processed on your device. See Google's <a href="https://developers.google.com/ml-kit/terms">ML Kit Terms &amp; Privacy</a> and <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit data disclosure</a>.</p>
 
-<h2>Network Access</h2>
-<p>The app's Android manifest does not request the Android Internet permission. However, Google Play services is a separate Android service and may use its own network access to download or update the ML Kit model and to support the SDK diagnostics described above. The app checks network connectivity so it can explain whether a missing model can be downloaded. It requests Android's ACCESS_NETWORK_STATE permission for this connectivity check, but it does not request the Android Internet permission. The subject-segmentation model is downloaded and managed by Google Play services. Once Google Play services has installed the model on the device, image segmentation runs on-device and can work without an internet connection; a network connection is needed only when the model must first be downloaded or updated.</p>
-
+<h2>Local projects and preferences</h2>
+<p>Project titles, designs, layers, imported logos, favourite selections and recent template searches are stored locally. Thumbnails are generated on device. Deleting a project removes its design record. Imported files can be shared across copies and may remain even after deletion. Clear app storage or uninstall to erase all private files and preferences. This also deletes all editable projects.</p>
+<h2>Network Access and Updates</h2>
+<p>The app requests INTERNET and ACCESS_NETWORK_STATE for connectivity and model availability. Google Play checks for available updates on launch and on request. You can dismiss the prompt or accept a background download. Google Play handles app updates under <a href="https://policies.google.com/privacy">Google’s privacy policy</a>. Poster content is not needed for these checks.</p>
 <h2>Saving and Sharing Posters</h2>
 <p>Posters are saved to your device gallery only when you choose to save them. If you choose Share, Android sends the selected poster image and a short app-attribution message containing the Voting Poster Maker Google Play download link to the app or recipient you choose. The recipient app receives the content you choose to share and handles it under its own privacy policy and practices. Sharing is initiated by you.</p>
 
 <h2>Permissions</h2>
-<p>The app uses Android's Photo Picker, document picker, app-private storage, MediaStore and Android's system sharing interface. The app does not request broad photo or storage access, camera, microphone, contacts or location permissions. It requests ACCESS_NETWORK_STATE only to check whether a network connection is available. It does not request the Android Internet permission; Google Play services may independently access the network as explained above.</p>
+<p>The app uses Android's Photo Picker, document picker, app-private storage, MediaStore and Android's system sharing interface. The app does not request broad photo or storage access, camera, microphone, contacts or location permissions. It requests ACCESS_NETWORK_STATE only to check whether a network connection is available. It requests INTERNET as described above and Google Play services may independently access the network as explained above.</p>
 
 <h2>Advertising, Accounts and Developer Analytics</h2>
 <p>The app does not provide user accounts, advertising, in-app purchases or developer-operated analytics. This does not disable the Google ML Kit SDK diagnostics described in the Image Processing section.</p>

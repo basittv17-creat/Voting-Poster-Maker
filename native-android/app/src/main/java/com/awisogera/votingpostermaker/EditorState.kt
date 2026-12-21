@@ -43,6 +43,7 @@ data class TextLayer(
 )
 
 data class EditorState(
+    val stack: String = "[]",
     val template: String = "election-battle",
     val a: Candidate = Candidate(),
     val b: Candidate = Candidate(),
@@ -79,7 +80,7 @@ data class EditorState(
 
 internal object StateCodec {
     fun encode(state: EditorState): String = JSONObject()
-        .put("schema", 1)
+        .put("schema", 1).put("stack", state.stack)
         .put("template", state.template)
         .put("a", candidate(state.a))
         .put("b", candidate(state.b))
@@ -96,6 +97,7 @@ internal object StateCodec {
         require(root.optInt("schema", 1) == 1)
         val layers = root.optJSONArray("text") ?: JSONArray()
         return EditorState(
+            stack = root.optString("stack","[]"),
             template = root.optString("template", "election-battle"),
             a = candidate(root.optJSONObject("a") ?: JSONObject()),
             b = candidate(root.optJSONObject("b") ?: JSONObject()),
@@ -145,3 +147,15 @@ internal object StateCodec {
 
     val ASSET_KEY = Regex("[A-Za-z0-9_-]{1,128}")
 }
+
+internal fun EditorState.layers(): List<JSONObject> {
+    val list = JSONArray(stack)
+    val saved = (0 until list.length()).map { list.getJSONObject(it) }
+    val ids = listOf("Background","Frame A","Photo A","Name A","Frame B","Photo B","Name B","VS") + text.map { it.id }
+    return saved.filter { it.getString("source") in ids || it.has("logo") } +
+        ids.filter { id -> saved.none { it.getString("id")==id } }.map {
+            JSONObject().put("source",it).put("id",it)
+        }
+}
+internal fun EditorState.withLayers(items: List<JSONObject>) = copy(stack=JSONArray(items).toString())
+internal fun EditorState.logos() = layers().mapNotNull { it.optString("logo").takeIf(StateCodec.ASSET_KEY::matches) }

@@ -15,12 +15,14 @@ import java.util.UUID
 
 internal class PosterFiles(private val context: Context) {
     private val assets = File(context.filesDir, "poster-assets").apply { mkdirs() }
-    private val project = AtomicFile(File(context.filesDir, "square-editor-v1.json"))
+    val prefs=context.getSharedPreferences("projects",0)
+    val active=prefs.getString("active",null) ?: "square-editor-v1"
+    val project=AtomicFile(File(context.filesDir,"$active.json"))
 
     fun read(): EditorState {
         runCatching { StateCodec.decode(project.readFully().toString(Charsets.UTF_8)) }.getOrNull()
             ?.let { return it }
-        return migrateNativeDraft() ?: EditorState()
+        return if(active=="square-editor-v1") migrateNativeDraft() ?: EditorState() else EditorState()
     }
 
     // Preserve the old project database and import the newest compatible two-photo draft.
