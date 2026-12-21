@@ -96,7 +96,7 @@ class PosterIntegrationTest {
         }
     }
 
-    @Test fun exportsExact1030By961Dimensions() {
+    @Test fun exportsPresetsAtOriginalAspectRatio() {
         val output = PosterOutput(context, PosterFiles(context))
         for (width in PosterOutput.RESOLUTIONS) {
             if (!output.supports(width)) continue
@@ -104,8 +104,8 @@ class PosterIntegrationTest {
             try {
                 val bounds = BitmapFactory.Options().also { it.inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(file.path, bounds)
-                assertEquals(PosterDimensions.WIDTH, bounds.outWidth)
-                assertEquals(PosterDimensions.HEIGHT, bounds.outHeight)
+                assertEquals(width, bounds.outWidth)
+                assertEquals(Math.round(width * 961.0 / 1030).toInt(), bounds.outHeight)
             } finally {
                 file.delete()
             }

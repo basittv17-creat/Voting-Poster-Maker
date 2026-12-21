@@ -696,7 +696,20 @@ class MainActivity : Activity() {
                         "Hide / show"->members.forEach{it.put("hidden",!it.optBoolean("hidden"))}
                         "Rename","Group (same name)"->{ask(opt,if(n==4)name else group){obj.put(if(n==4)"name" else "group",it);commit()};return@choices}
                         "Ungroup"->obj.remove("group")
-                        "Duplicate"->items.add(i+1,org.json.JSONObject(obj.toString()).put("id",java.util.UUID.randomUUID().toString()).put("dx",obj.optInt("dx")+25))
+                        "Duplicate"->{
+                            val id=java.util.UUID.randomUUID().toString()
+                            val copy=org.json.JSONObject(obj.toString()).put("id",id).put("dx",obj.optInt("dx")+25)
+                            val layer=state.text.find{it.id==src}
+                            if(layer!=null && state.text.size>=24) return@choices notice(R.string.text_limit)
+                            items.add(i+1,copy)
+                            if(layer!=null){
+                                copy.put("source",id).put("dx",0)
+                                update(state.copy(text=state.text+layer.copy(id=id,y=(layer.y-.04f).coerceAtLeast(.06f))).withLayers(items))
+                                dialog.dismiss()
+                                layers()
+                                return@choices
+                            }
+                        }
                         "Delete"->members.forEach{it.put("deleted",true)}
                         "Forward","Backward"->items.add((i+if(n==8)1 else -1).coerceIn(0,items.lastIndex),items.removeAt(i))
                         "Opacity %","Size","Rotate","Crop %"->{

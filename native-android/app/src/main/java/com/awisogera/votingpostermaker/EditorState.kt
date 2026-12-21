@@ -43,7 +43,6 @@ data class TextLayer(
 )
 
 data class EditorState(
-    val stack: String = "[]",
     val template: String = "election-battle",
     val a: Candidate = Candidate(),
     val b: Candidate = Candidate(),
@@ -51,6 +50,7 @@ data class EditorState(
     val activeSide: Side = Side.A,
     val autoRemove: Boolean = false,
     val namePanel: Side? = null,
+    val stack: String = "[]",
 ) {
     operator fun get(side: Side) = if (side == Side.A) a else b
 

@@ -56,4 +56,18 @@ class EditorStateTest {
         assertEquals("election-battle", Templates["missing"].id)
         assertEquals("royal-signature", Templates["royal-signature"].id)
     }
+
+    @Test fun layerCopiesRetainOrderAndSettings() {
+        val first = EditorState()
+        val layers = first.layers().reversed()
+        layers.first().put("alpha", 80).put("locked", true)
+        val logo = org.json.JSONObject().put("id", "logo-id").put("source", "Logo").put("logo", "sq-image")
+        val edited = first.withLayers(layers + logo)
+        val restored = StateCodec.decode(StateCodec.encode(edited))
+        assertEquals(edited, restored)
+        assertEquals("VS", restored.layers().first().getString("id"))
+        assertEquals(80, restored.layers().first().getInt("alpha"))
+        assertEquals(listOf("sq-image"), restored.logos())
+        assertEquals("Background", first.layers().first().getString("id"))
+    }
 }
